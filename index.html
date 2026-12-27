@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Adjuster & Word Reader</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="reader-container">
+        <h1 id="word-display">Ready...</h1>
+    </div>
+
+    <div id="color-preview" class="preview-box">
+        <h2 id="hex-output">#808080</h2>
+        <p id="rgb-output">rgb(128, 128, 128)</p>
+    </div>
+
+    <div class="controls">
+        <div class="slider-group">
+            <label for="red">R</label>
+            <input type="range" id="red" min="0" max="255" value="128">
+        </div>
+        <div class="slider-group">
+            <label for="green">G</label>
+            <input type="range" id="green" min="0" max="255" value="128">
+        </div>
+        <div class="slider-group">
+            <label for="blue">B</label>
+            <input type="range" id="blue" min="0" max="255" value="128">
+        </div>
+        
+        <hr class="divider">
+
+        <div class="slider-group">
+            <label for="speed" style="width: 70px;">Words/Sec</label>
+            <input type="range" id="speed" min="1" max="120" value="60">
+            <span id="speed-output" style="margin-left: 10px; font-weight: bold; width: 30px;">60</span>
+        </div>
+        
+        <button id="toggle-reader" class="action-btn">Start Reader</button>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
