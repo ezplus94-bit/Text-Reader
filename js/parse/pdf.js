@@ -2,11 +2,15 @@ import { ImportError, lib } from './util.js';
 
 const median = a => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : 0);
 
+// Some PDFs draw an accent and its letter separately: "na¨ıve".
+const ACCENT = { '´': '\u0301', '¨': '\u0308', 'ˆ': '\u0302', '˜': '\u0303' };
+const joinAccents = s => s.replace(/([´¨ˆ˜])([a-zı])/gi, (_, a, c) => ((c === 'ı' ? 'i' : c) + ACCENT[a]).normalize('NFC'));
+
 /** Group positioned text runs into lines: {text, x, y, right, size}. */
 export function toLines(items) {
   const lines = [];
   let cur = null;
-  const end = () => { if (cur?.text.trim()) lines.push({ ...cur, text: cur.text.replace(/\s+/g, ' ').trim() }); cur = null; };
+  const end = () => { if (cur?.text.trim()) lines.push({ ...cur, text: joinAccents(cur.text).replace(/\s+/g, ' ').trim() }); cur = null; };
   for (const it of items) {
     if (it.str === undefined) continue;
     const [, , c, d, x, y] = it.transform;
@@ -38,7 +42,7 @@ export function dropFurniture(pages) {
   const threshold = Math.max(3, pages.length * 0.08);
   return pages.map((p, i) => p.filter(l => {
     if (!edgeSets[i].has(l)) return true;
-    if (/^[-–—\s]*(?:page\s*)?(?:\d{1,4}|[ivxlc]{1,7})(?:\s*(?:of|\/)\s*\d+)?[-–—\s]*$/i.test(l.text) && pages.length > 1) return false;
+    if (/^[-–—\s]*(?:page\s*)?(?:\d{1,4}|(?=[ivxlc])c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3}))(?:\s*(?:of|\/)\s*\d+)?[-–—\s]*$/i.test(l.text) && pages.length > 1) return false;
     return (counts.get(key(l)) ?? 0) < threshold;
   }));
 }
@@ -81,7 +85,7 @@ export function linesToBlocks(pages) {
   });
   end();
   for (const b of blocks) b.text = b.text.replace(/\u00ad/g, '').replace(/^[•▪●◦‣]\s*/, '');
-  return { blocks: blocks.filter(b => b.text), pageStart };
+  return { blocks, pageStart }; // keep empty blocks: pageStart counts them
 }
 
 async function readOutline(pdf, pageStart) {

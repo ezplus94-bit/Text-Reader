@@ -12,6 +12,15 @@ test('splits words, keeps abbreviations inside a sentence', () => {
   assert.ok(t.flags[4] & E.CLAUSE);
   assert.ok(t.flags[5] & E.PARA);
 });
+test('sentence ends: "no." versus "No. 5", initials, list numbers', () => {
+  assert.deepEqual(tok('He said no. She left.').sentenceStart, [0, 3]);
+  assert.deepEqual(tok('See No. 5 now. J. Smith and I. Done.').sentenceStart, [0, 4, 8]);
+  assert.deepEqual(tok('1. Call me Ishmael. Next.').sentenceStart, [0, 4]);
+});
+test('plain text: one paragraph per long line, even with some blank lines', () => {
+  const long = 'word '.repeat(40).trim();
+  assert.equal(textToBook(`Title\n\n${long}\n${long}\n${long}`, 'x').blocks.length, 4);
+});
 test('dashes and stray punctuation never become empty flashes', () => {
   assert.deepEqual(tok('wait—what').words, ['wait—', 'what']);
   assert.deepEqual(tok('one - two . . .').words, ['one -', 'two . . .']);

@@ -29,6 +29,7 @@ const button = (label, act, quiet) => h('button', { class: `button${quiet ? ' qu
 
 async function showLibrary() {
   books = (await store.listBooks()).sort((a, b) => (b.lastRead ?? b.added) - (a.lastRead ?? a.added));
+  $('#about').open = !books.length;
   $('#shelf').hidden = !books.length && !$('#importing').children.length;
   const current = books.find(b => b.lastRead && b.percent < 1);
   if (current) {
@@ -45,7 +46,7 @@ async function showLibrary() {
     });
   } else {
     $('#hero-title').textContent = 'Read with your eyes still';
-    $('#hero-text').textContent = 'Open a book or document and it plays one word at a time, at the speed you choose. PDF, EPUB, MOBI, AZW3, Word, web pages and plain text all work. Your files stay on this device.';
+    $('#hero-text').textContent = 'Text Reader brings the words to your eyes, instead of sending your eyes after the words. Open a book or document and read it one word at a time, at a pace you set.';
     $('#hero-actions').replaceChildren(button('Choose a file', 'choose'), button('Paste text', 'paste', true), ...(books.length ? [] : [button('Try a sample', 'sample', true)]));
     playIntro();
   }
@@ -108,6 +109,7 @@ export async function importFiles(files) {
   files = [...files];
   let opened = null;
   if (isOpen()) location.hash = '';
+  const startedAt = location.hash;
   for (const file of files) {
     const bar = h('progress', { max: 1 });
     const row = h('li', {}, h('span', {}, `Opening ${file.name}`), bar);
@@ -131,8 +133,9 @@ export async function importFiles(files) {
       h('button', { class: 'icon', 'aria-label': 'Dismiss', onclick: () => { row.remove(); showLibrary(); } }, icon('close')));
     }
   }
-  if (files.length === 1 && opened) location.hash = `#read-${opened}`;
-  else showLibrary();
+  // Don't pull someone out of a book they opened while this one loaded.
+  if (files.length === 1 && opened && location.hash === startedAt) location.hash = `#read-${opened}`;
+  else if (!isOpen()) showLibrary();
 }
 
 const actions = {
@@ -177,13 +180,15 @@ addEventListener('drop', e => {
   if (e.dataTransfer.files.length) importFiles(e.dataTransfer.files);
 });
 
+let visit = 0;
 async function route() {
+  const mine = ++visit;
   closeReader();
   const id = decodeURIComponent(location.hash.match(/^#read-(.+)/)?.[1] ?? '');
   library.hidden = !!id;
   if (id) {
     demo++;
-    if (await openReader(id).catch(e => { console.error(e); return false; })) return;
+    if (await openReader(id, () => mine !== visit).catch(e => { console.error(e); return false; })) return;
     toast('That book isn’t on this device.');
     location.hash = ''; // shows the library through route()
     return;

@@ -33,9 +33,19 @@ export function ask(id, values = {}) {
   for (const [k, v] of Object.entries(values)) form.elements[k].value = v;
   d.returnValue = 'cancel';
   d.showModal();
-  return new Promise(ok => d.addEventListener('close', () =>
-    ok({ ...Object.fromEntries(new FormData(form)), action: d.returnValue || 'cancel' }), { once: true }));
+  return new Promise(ok => d.addEventListener('close', () => {
+    const result = { ...Object.fromEntries(new FormData(form)), action: d.returnValue || 'cancel' };
+    form.reset(); // don't leave a password or pasted text behind
+    ok(result);
+  }, { once: true }));
 }
 for (const d of document.querySelectorAll('dialog')) {
-  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close('cancel'); });
+  // Close on a real press outside: not on the padding, nor a text selection that ends out there.
+  const outside = e => {
+    const r = d.getBoundingClientRect();
+    return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  let began = false;
+  d.addEventListener('pointerdown', e => { began = outside(e); });
+  d.addEventListener('click', e => { if ((began && outside(e)) || e.target.closest('[data-close]')) d.close('cancel'); });
 }

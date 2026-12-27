@@ -15,8 +15,9 @@ function resolve(base, href) {
 function parseContent(str) {
   const doc = new DOMParser().parseFromString(str.replace(/^\ufeff/, ''), 'application/xhtml+xml');
   // Plenty of real books are not valid XHTML.
-  return doc.getElementsByTagName('parsererror').length
-    ? new DOMParser().parseFromString(str, 'text/html') : doc;
+  if (!doc.getElementsByTagName('parsererror').length) return doc;
+  // As HTML, <title/> or <a id="x"/> would swallow the text after it.
+  return new DOMParser().parseFromString(str.replace(/<(title|script|style|a|span|div|p|i|b|em|strong)\b([^<>]*)\/>/gi, '<$1$2></$1>'), 'text/html');
 }
 
 export async function parseEpub(file) {
@@ -66,7 +67,8 @@ export async function parseEpub(file) {
   const toc = [];
   const addToc = (base, href, title) => {
     if (!href) return;
-    const [path, id] = resolve(base, href);
+    let path, id;
+    try { [path, id] = resolve(base, href); } catch { return; }
     const block = builder.locate(path, () => (id ? docs.get(path)?.getElementById(id) : null));
     toc.push({ title: title.replace(/\s+/g, ' ').trim(), block });
   };

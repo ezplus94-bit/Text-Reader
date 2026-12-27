@@ -60,6 +60,8 @@ async function fixtures() {
     'novel.mobi': makeMobi('Mobi Novel', `<html><head></head><body><h1>One</h1><p>${P.repeat(60)}</p><mbp:pagebreak/><h1>Two</h1><p>Caf\u00e9 zebra.</p></body></html>`),
     'locked.mobi': makeMobi('Locked', '<p>x</p>', 2),
     'page.html': Buffer.from('<title>Web Page</title><nav>skip me</nav><article><h1>Hi</h1><p>Body<br>text &amp; more.</p></article>'),
+    'two.html': Buffer.from('<article>First piece.</article><article>Second piece.</article>'),
+    'about-pdf.txt': Buffer.from('A PDF starts with %PDF-1.4 inside.'),
     'notes.md': Buffer.from('# Notes\n\nSome **bold** text.'),
     'empty.txt': Buffer.alloc(0), 'photo.jpg': Buffer.from([0xff, 0xd8, 0, 0, 1]), 'broken.pdf': Buffer.from('%PDF-1.4 nonsense'),
   };
@@ -116,6 +118,8 @@ await check('mobi: text and chapters', async () => {
 await check('docx, html and markdown', async () => {
   await open('report.docx'); assert.match(await pageText(), /Hello from Word/);
   await open('page.html'); assert.equal(await pageText(), 'Hi\nBody text & more.');
+  await open('two.html'); assert.match(await pageText(), /First piece\.\s+Second piece/);
+  await open('about-pdf.txt'); assert.match(await pageText(), /A PDF starts/);
   await open('notes.md'); assert.match(await pageText(), /Some bold text/);
 });
 await check('files that cannot be opened say why', async () => {
@@ -193,6 +197,23 @@ await check('options: rename, then remove after confirming', async () => {
 await check('an unknown book link lands on the library', async () => {
   await page.goto(url + '#read-nope');
   await page.waitForSelector('#library:not([hidden]) .book');
+});
+await check('a click on a dialog’s edge keeps what was typed; outside closes it', async () => {
+  await home();
+  await page.click('#shelf [data-act=paste]');
+  await page.fill('#paste textarea', 'Precious');
+  const r = await page.locator('#paste').boundingBox();
+  await page.mouse.click(r.x + 6, r.y + 6);
+  assert.equal(await page.inputValue('#paste textarea'), 'Precious');
+  await page.mouse.click(5, 5);
+  assert.equal(await page.$eval('#paste', d => d.open), false);
+});
+await check('leaving while a book loads stays on the library', async () => {
+  await home();
+  const id = await page.$eval('.book a', a => a.getAttribute('href'));
+  await page.evaluate(async h => { location.hash = h; await new Promise(r => addEventListener('hashchange', r, { once: true })); location.hash = ''; }, id);
+  await page.waitForTimeout(500);
+  assert.ok(await page.$eval('#reader', e => e.hidden)); assert.ok(await page.isVisible('#library'));
 });
 await check('works offline', async () => {
   await page.evaluate(() => navigator.serviceWorker.ready);

@@ -17,8 +17,10 @@ let playing = false, due = 0, shown = 0, lastSave = 0, readWords = 0, readMs = 0
 
 export const isOpen = () => !!book;
 
-export async function openReader(id) {
+/** `stale` says whether the reader has gone elsewhere while the book loaded. */
+export async function openReader(id, stale) {
   const [meta, content] = await Promise.all([getBook(id), getContent(id)]);
+  if (stale()) return true;
   if (!meta || !content) return false;
   book = meta;
   blocks = content.blocks;
@@ -135,7 +137,7 @@ export function play() {
   lastSave = performance.now();
   due = performance.now() + hold();
   requestAnimationFrame(tick);
-  navigator.wakeLock?.request('screen').then(l => { if (playing) wakeLock = l; else l.release(); }).catch(() => {});
+  navigator.wakeLock?.request('screen').then(l => { if (playing && !wakeLock) wakeLock = l; else l.release(); }).catch(() => {});
 }
 export function pause() {
   if (!playing) return;
@@ -257,6 +259,7 @@ addEventListener('keydown', e => {
   const button = e.target.closest?.('button');
   if (button && (e.key === ' ' || e.key === 'Enter')) return;
   if (e.target === scrub && /^(Arrow|Page|Home|End)/.test(e.key)) return;
+  if (e.target.id === 'page-scroll' && /^(Arrow(Up|Down)|Page|Home|End)/.test(e.key)) return;
   const run = {
     ' ': toggle, ArrowLeft: () => (e.shiftKey ? stepWord(-1) : step(-1)), ArrowRight: () => (e.shiftKey ? stepWord(1) : step(1)),
     ArrowUp: () => speed(25), ArrowDown: () => speed(-25), '[': () => stepChapter(-1), ']': () => stepChapter(1),

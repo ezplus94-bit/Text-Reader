@@ -19,13 +19,14 @@ self.addEventListener('fetch', e => {
   e.respondWith(caches.open(VERSION).then(async cache => {
     const cached = await cache.match(e.request, { ignoreSearch: true });
     if (fixed && cached) return cached;
-    try {
-      const fresh = await fetch(e.request);
-      if (fresh.ok) cache.put(e.request, fresh.clone());
+    // Always check for a newer copy, so an update never mixes old and new files.
+    const network = fetch(url, { cache: 'no-cache' }).then(fresh => {
+      if (fresh.ok) cache.put(e.request, fresh.clone()).catch(() => {});
       return fresh;
-    } catch (err) {
-      if (cached) return cached;
-      throw err;
-    }
+    });
+    if (!cached) return network;
+    // On a connection too weak to answer, use the saved copy.
+    const saved = new Promise(ok => setTimeout(ok, 4000, cached));
+    return Promise.race([network.then(r => (r.ok ? r : cached), () => cached), saved]);
   }));
 });

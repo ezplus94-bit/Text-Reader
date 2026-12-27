@@ -13,7 +13,10 @@ export const headingChapters = blocks =>
 export function textToBook(text, title) {
   text = text.replace(/\r\n?/g, '\n').replace(/\u00ad/g, '');
   const hasBlankLines = /\n[ \t]*\n/.test(text.trim());
-  const blocks = text.split(hasBlankLines ? /\n(?:[ \t]*\n)+/ : /\n/)
+  // Hard-wrapped text has short lines. Long ones mean each line is a paragraph.
+  const lines = text.split('\n').filter(l => l.trim());
+  const unwrapped = lines.filter(l => l.length > 120).length > lines.length * 0.1;
+  const blocks = text.split(hasBlankLines && !unwrapped ? /\n(?:[ \t]*\n)+/ : /\n/)
     .map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean)
     .map(t => ({ text: t, h: HEADING.test(t) }));
   return { title, blocks, chapters: headingChapters(blocks) };

@@ -8,7 +8,7 @@ export class PageText {
     this.el = el;
     el.addEventListener('click', e => {
       const w = e.target.closest('[data-i]');
-      if (w && !String(getSelection())) onPick(+w.dataset.i);
+      if (w && !String(getSelection())) { el.blur(); onPick(+w.dataset.i); }
     });
     el.addEventListener('scroll', () => this.grow(), { passive: true });
   }
@@ -71,5 +71,6 @@ export class PageText {
     if (!w) return;
     const box = this.el.getBoundingClientRect(), y = w.getBoundingClientRect().top - box.top;
     if (center || y < box.height * 0.12 || y > box.height * 0.72) this.el.scrollTop += y - box.height * 0.35;
+    this.grow();
   }
 }

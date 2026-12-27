@@ -10,7 +10,11 @@ const HAS_CONTENT = /[\p{L}\p{N}]/u;
 const OPENER = /^[«“„‘(\[{¿¡]+$/;
 const SENTENCE_END = /[.!?…。！？]["'”’)\]»」』]*$/;
 const CLAUSE_END = /[,;:—–、，；：]["'”’)\]»」』]*$/;
-const ABBREVIATION = /^["'“‘(\[]*(?:mr|mrs|ms|dr|prof|st|sr|jr|vs|gen|col|capt|lt|rev|hon|no|vol|fig|pp?|etc|e\.g|i\.e|cf|al|\p{Lu})\.$/iu;
+const ABBREVIATION = /^["'“‘(\[]*(?:mr|mrs|ms|dr|prof|st|sr|jr|vs|gen|col|capt|lt|rev|hon|etc|e\.g|i\.e|cf|al)\.$/i;
+const INITIAL = /^["'“‘(\[]*\p{Lu}\.$/u;
+// Only abbreviations when a number follows: "No. 5", but not "He said no."
+const BEFORE_NUMBER = /^["'“‘(\[]*(?:nos?|vol|figs?|pp?|ch)\.$/i;
+const LIST_NUMBER = /^[(\[]?(?:\d{1,3}|\p{L})[.)]$/u;
 const MAX_TOKEN = 28;
 
 const segmenter = (lang, granularity) =>
@@ -42,6 +46,7 @@ export function tokenize(blocks) {
     let prefix = '';
     for (const piece of block.text.split(/\s+/)) {
       if (!piece) continue;
+      let started = false; // has this piece produced a word yet?
       splitPiece(piece).forEach((part, k) => {
         if (!HAS_CONTENT.test(part)) {
           if (OPENER.test(part)) prefix += part;
@@ -50,7 +55,8 @@ export function tokenize(blocks) {
           return;
         }
         words.push(prefix + part);
-        flags.push(k ? GLUE : 0);
+        flags.push(started ? GLUE : 0);
+        started = true;
         prefix = '';
       });
     }
@@ -59,7 +65,8 @@ export function tokenize(blocks) {
     for (let i = first; i < words.length; i++) {
       if (fresh) sentenceStart.push(i);
       const w = words[i];
-      fresh = SENTENCE_END.test(w) && !ABBREVIATION.test(w);
+      fresh = SENTENCE_END.test(w) && !ABBREVIATION.test(w) && !(INITIAL.test(w) && !/^\W*I\./.test(w))
+        && !(BEFORE_NUMBER.test(w) && /^\d/.test(words[i + 1] ?? '')) && !(i === first && LIST_NUMBER.test(w));
       if (fresh) flags[i] |= SENTENCE;
       else if (CLAUSE_END.test(w)) flags[i] |= CLAUSE;
     }

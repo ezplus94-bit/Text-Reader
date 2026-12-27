@@ -12,7 +12,7 @@ async function detect(file) {
   const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
   const b = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
   const head = Array.from(b, c => String.fromCharCode(c)).join('');
-  if (head.includes('%PDF-')) return 'pdf';
+  if (head.includes('%PDF-') && !/^(txt|text|md|markdown|html?|xhtml)$/.test(ext)) return 'pdf';
   if (head.slice(60, 68) === 'BOOKMOBI') return 'mobi';
   if (startsWith(b, 'PK')) {
     if (ext === 'docx' || ext === 'epub') return ext;

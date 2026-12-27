@@ -78,7 +78,8 @@ export const parseHTML = html => new DOMParser().parseFromString(html, 'text/htm
 export function htmlToBook(html, title) {
   const doc = parseHTML(html);
   const b = new BookBuilder();
-  b.add(0, doc.querySelector('article, main') ?? doc.body);
+  const articles = doc.querySelectorAll('article');
+  b.add(0, doc.querySelector('main') ?? (articles.length === 1 ? articles[0] : doc.body));
   if (!b.blocks.length) b.add(0, doc.body);
   return { title: doc.title.trim() || title, ...b.finish([]) };
 }
