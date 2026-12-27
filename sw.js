@@ -1,7 +1,7 @@
 // Works offline: the app is fetched fresh when online, large libraries come from the cache.
 // Raise VERSION when anything in vendor/ or fonts/ changes.
-const VERSION = 'text-reader-1';
-const FILES = `./ index.html css/style.css manifest.webmanifest icons/icon.svg icons/icon-192.png samples/first-lines.txt
+const VERSION = 'text-reader-2';
+const FILES = `./ index.html css/style.css manifest.webmanifest icons/icon.svg icons/icon-192.png samples/moby-dick.txt legal.html
 js/app.js js/engine.js js/page.js js/reader.js js/settings.js js/stage.js js/store.js js/ui.js
 js/parse/epub.js js/parse/html.js js/parse/index.js js/parse/mobi.js js/parse/pdf.js js/parse/text.js js/parse/util.js
 fonts/atkinson-latin.woff2 fonts/atkinson-latin-ext.woff2 fonts/literata-latin.woff2 fonts/literata-latin-ext.woff2 fonts/opendyslexic.woff2

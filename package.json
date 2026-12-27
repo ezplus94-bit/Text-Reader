@@ -1,6 +1,8 @@
 {
   "name": "text-reader",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "ezplus94-bit",
   "type": "module",
   "scripts": {
     "start": "node tests/serve.mjs 8080",

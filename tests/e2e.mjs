@@ -134,14 +134,28 @@ await check('files that cannot be opened say why', async () => {
     await page.click('#importing .error button');
   }
 });
-await check('focus letter stays on one spot for every word', async () => {
+await check('every word is centered on the same spot', async () => {
   await open('book.epub');
-  const xs = [];
-  for (let i = 0; i < 12; i++) {
-    xs.push(await page.$eval('#stage .pivot', e => { const r = e.getBoundingClientRect(); return r.x + r.width / 2; }));
-    await page.keyboard.press('Shift+ArrowRight');
-  }
-  assert.ok(Math.max(...xs) - Math.min(...xs) < 0.6, xs.join());
+  const offs = await page.evaluate(async () => {
+    const { seek } = await import('./js/reader.js'), out = [];
+    const box = document.querySelector('#stage').getBoundingClientRect(), r = document.createRange();
+    for (let i = 0; i < 40; i++) {
+      seek(i, false);
+      r.selectNodeContents(document.querySelector('#stage .word'));
+      const w = r.getBoundingClientRect();
+      out.push(Math.abs((w.left + w.right) / 2 - (box.left + box.right) / 2));
+    }
+    return out;
+  });
+  assert.ok(Math.max(...offs) < 1, offs.join());
+});
+await check('legal page: opens from the library and every link to a license works', async () => {
+  await home();
+  await page.click('#fine-print a');
+  await page.waitForSelector('h1:text-is("Legal and privacy")');
+  const links = await page.$$eval('a', as => as.map(a => a.href.replace('https://github.com/ezplus94-bit/Text-Reader/blob/main/', new URL('./', location.href))).filter(h => h.startsWith(location.origin)));
+  assert.ok(links.length > 10);
+  for (const l of links) assert.equal((await page.request.get(l)).status(), 200, l);
 });
 await check('playback speed is honest', async () => {
   await open('book.epub');
@@ -285,8 +299,10 @@ await check('long words fit in every font, and small text stays readable on any 
       for (let i = 0; i <= +document.querySelector('#scrub').max; i++) {
         seek(i, false);
         const b = box.getBoundingClientRect();
-        for (const s of box.querySelectorAll('.word span')) {
-          const r = s.getBoundingClientRect();
+        for (const s of box.querySelectorAll('.word')) {
+          const range = document.createRange();
+          range.selectNodeContents(s);
+          const r = range.getBoundingClientRect();
           if (r.width && (r.left < b.left || r.right > b.right)) bad.push(`${font} ${s.textContent}`);
         }
       }

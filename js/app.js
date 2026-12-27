@@ -9,8 +9,8 @@ import { $, h, icon, toast, ask } from './ui.js';
 const library = $('#library'), heroStage = new Stage($('#hero-stage'));
 let books = [], coverUrls = [], demo = 0;
 
-const SAMPLE = new URL('../samples/first-lines.txt', import.meta.url);
-const INTRO = tokenize([{ text: 'Rest your eyes on the colored letter. Each word arrives in the same place, so your eyes never have to move.' }]);
+const SAMPLE = new URL('../samples/moby-dick.txt', import.meta.url);
+const INTRO = tokenize([{ text: 'Rest your eyes in the middle. Each word arrives in the same place, so your eyes never have to move.' }]);
 
 function playIntro() {
   const mine = ++demo;
@@ -156,7 +156,7 @@ const actions = {
     try {
       const r = await fetch(SAMPLE);
       if (!r.ok) throw new Error(r.status);
-      importFiles([new File([await r.blob()], '100 famous first lines.txt')]);
+      importFiles([new File([await r.blob()], 'Moby-Dick, chapter 1.txt')]);
     } catch { toast('The sample didn’t load. Check your connection.'); }
   },
 };

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Text Reader</title>
-<meta name="claude:search" content="A speed reader (RSVP, like Spritz) that shows a book or document one word at a time with one colored focus letter that stays still. Open PDF, EPUB, MOBI, AZW3, Word, web page or text files, set words per minute, jump by chapter, search or bookmark, and pick themes and fonts. A large word sits between guide lines above playback controls.">
+<meta name="claude:search" content="A speed reader (rapid serial visual presentation) that shows a book or document one word at a time in the middle of the screen. Open PDF, EPUB, MOBI, AZW3, Word, web page or text files, set words per minute, jump by chapter, search or bookmark, and pick themes and fonts. A large word sits between guide lines above playback controls.">
 <meta name="description" content="Read your own books and documents one word at a time, with your eyes still.">
 <meta name="theme-color" content="#edf2f0">
 <link rel="manifest" href="manifest.webmanifest">
@@ -72,13 +72,17 @@
     <summary>How it works</summary>
     <p class="lead">On a page, your eyes don’t glide. They jump about four times a second, and you take in almost nothing during each jump. Text Reader removes the jumps, so more of your attention goes to the words.</p>
     <dl>
-      <div><dt>One fixed point</dt><dd>Your eye identifies a word fastest from a spot just left of its center. We color that letter and hold it perfectly still.</dd></div>
+      <div><dt>One fixed point</dt><dd>Every word appears in the same place, dead center. Your gaze can rest there instead of hunting for the next line.</dd></div>
       <div><dt>A natural rhythm</dt><dd>Commas, periods and long words get a little more time, so your mind can keep up with the sentence.</dd></div>
       <div><dt>A pace you build</dt><dd>Most adults read about 240 words a minute. Start at 300, then step up whenever it feels easy.</dd></div>
     </dl>
     <p class="muted">The technique is called rapid serial visual presentation (RSVP), and reading researchers have used it since 1970. Going faster does cost some understanding, so slow down for anything dense.</p>
     <p class="muted">Opens PDF, EPUB, MOBI, AZW3, Word, web pages, Markdown and plain text. Your files never leave this device.</p>
   </details>
+  <footer id="fine-print" class="muted">
+    <span>© 2026 ezplus94-bit. All rights reserved.</span>
+    <a href="legal.html">Legal and privacy</a>
+  </footer>
 </main>
 
 <main id="reader" hidden>
@@ -171,7 +175,7 @@
       <label class="row">Blue <output data-for="b"></output><input type="range" name="b" min="0" max="255"></label>
       <p class="muted hint" id="hex"></p>
     </div>
-    <fieldset><legend>Focus letter</legend><div class="dots" id="marks"></div></fieldset>
+    <fieldset><legend>Accent color</legend><div class="dots" id="marks"></div></fieldset>
     <fieldset><legend>Font</legend><div class="fonts">
       <label style="font-family:var(--f-atkinson)"><input type="radio" name="font" value="atkinson">Atkinson</label>
       <label style="font-family:var(--f-literata)"><input type="radio" name="font" value="literata">Literata</label>

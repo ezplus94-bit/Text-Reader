@@ -75,31 +75,6 @@ export function tokenize(blocks) {
   return { words, flags, blockStart, sentenceStart };
 }
 
-/** Which letter (grapheme index) the eye should rest on. */
-export function focusIndex(word) {
-  const g = graphemes(word);
-  let start = g.findIndex(c => HAS_CONTENT.test(c));
-  if (start < 0) return Math.floor(g.length / 2);
-  let end = g.length;
-  while (end > start && !HAS_CONTENT.test(g[end - 1])) end--;
-  const len = end - start;
-  const offset = len <= 1 ? 0 : len <= 5 ? 1 : len <= 9 ? 2 : len <= 13 ? 3 : 4;
-  let i = start + offset;
-  while (i > start && !HAS_CONTENT.test(g[i])) i--;
-  return i;
-}
-
-/** Split a chunk of 1-3 words around the focus letter of its middle word. */
-export function splitAtFocus(list, glued = []) {
-  const mid = Math.floor((list.length - 1) / 2);
-  const g = graphemes(list[mid]), f = focusIndex(list[mid]);
-  const sep = i => (glued[i] ? '' : ' ');
-  let before = '', after = '';
-  for (let i = 0; i < mid; i++) before += list[i] + sep(i + 1);
-  for (let i = mid + 1; i < list.length; i++) after += sep(i) + list[i];
-  return [before + g.slice(0, f).join(''), g[f], g.slice(f + 1).join('') + after];
-}
-
 export function wordWeight(word, flag, pause = 1) {
   const len = word.length;
   let w = 1 + Math.min(0.5, Math.max(0, len - 8) * 0.05);

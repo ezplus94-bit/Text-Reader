@@ -6,7 +6,7 @@
 - Open PDF, EPUB, MOBI/AZW3, DOCX, TXT, HTML, Markdown and pasted text.
 - Library on the device; every book remembers its place. Nothing is uploaded.
 - 100-1000 wpm; the number is honest (pauses are averaged in). Longer time for punctuation and long words. Ramp-up on start. 1-3 words at a time.
-- Each word is aligned on a coloured focus letter that never moves.
+- Each word is centered on the same spot. (The first version aligned words on a colored letter left of center; changed 2026-12-27.)
 - Chapters, search, bookmarks, tap-a-word page view, sentence shown when paused.
 - Light, dark, sepia, black and custom RGB background; four fonts including a dyslexia-friendly one; size; full screen.
 - Keyboard, touch (tap toggles, hold reads until released, swipe moves by sentence), reading stats, installable, offline.
@@ -20,7 +20,7 @@ Copy-protected books, OCR for scanned PDFs, sync between devices, accounts. Prot
 3. Native apps: best integration, but three code bases and app stores.
 
 ## Parts
-- `js/engine.js`: words, focus letter, timing, search. Pure, unit tested.
+- `js/engine.js`: words, timing, search. Pure, unit tested.
 - `js/parse/*`: file to `{title, author, cover, blocks:[{h,text}], chapters:[{title,block}]}`.
 - `js/store.js`: IndexedDB books; localStorage settings and stats.
 - `js/reader.js`, `js/page.js`: playback screen and page text.

@@ -1,12 +1,14 @@
 # Text Reader
 
-Read your own books and documents one word at a time (RSVP). One letter of each word is colored and always lands on the same spot, so your eyes stay still.
+Read your own books and documents one word at a time (RSVP). Every word appears in the same place, centered on the screen, so your eyes stay still.
+
+**[Open Text Reader](https://ezplus94-bit.github.io/Text-Reader/)**
 
 - **Opens** PDF, EPUB, MOBI, AZW3, DOCX, TXT, HTML, Markdown and pasted text
 - **Library** that remembers your place, bookmarks and reading stats, all kept on your device
 - **100 to 1,000 words a minute**, set to any exact number, with pauses at punctuation and 1 to 3 words at a time
 - **Chapters, search and page text**: tap any word to read from there; on a computer the page text can sit on any side or fold away
-- **Your look**: themes or any background color, four fonts, focus letter color, word size
+- **Your look**: themes or any background color, four fonts, accent color, word size
 - **Phone, tablet and computer**, by touch or keyboard; installs as an app and works offline
 
 Copy-protected (DRM) books and scanned PDFs without text can't be opened.
@@ -35,6 +37,10 @@ npm run test:e2e
 
 The second one needs Playwright with Chromium.
 
-## Third-party code
+## License
 
-In `vendor/` and `fonts/`, each with its license: PDF.js (Apache-2.0), JSZip (MIT), Mammoth (BSD-2-Clause), foliate-js (MIT), and the Atkinson Hyperlegible Next, Literata and OpenDyslexic fonts (OFL).
+© 2026 ezplus94-bit. All rights reserved. You may use the app and view the code, but not copy, change, republish or sell it without permission. See [LICENSE](LICENSE).
+
+Text Reader includes software and fonts by other people under their own licenses, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Privacy: books and reading history stay in your browser. See [Legal and privacy](https://ezplus94-bit.github.io/Text-Reader/legal.html).

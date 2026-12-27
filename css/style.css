@@ -15,7 +15,6 @@
   --soft: color-mix(in srgb, var(--ink) 72%, var(--bg));
   --line: color-mix(in srgb, var(--ink) 20%, var(--bg));
   --raise: color-mix(in srgb, var(--ink) 7%, var(--bg));
-  --axis: 40%; /* where the focus letter sits, everywhere */
   --gap: clamp(1rem, 4vw, 2.5rem);
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -48,20 +47,14 @@ svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-wi
   .button:not(.quiet):hover { background: color-mix(in srgb, var(--ink) 86%, var(--bg)); }
 }
 
-/* The stage: one fixed letter position that words are hung on. */
-.stage { position: relative; display: grid; grid-template-columns: minmax(0, var(--axis)) 0 minmax(0, 1fr); align-items: center; overflow: hidden; }
-.stage .word { grid-column: 1 / -1; position: relative; height: 1.5em; line-height: 1.5; font-family: var(--read); font-weight: 500; white-space: pre; font-variant-ligatures: none; font-kerning: none; }
-.stage .word span { position: absolute; top: 0; }
-.stage .pivot { left: var(--axis); transform: translateX(-50%); color: var(--mark); }
-.stage .before { right: calc(100% - var(--axis) + var(--half, 0px)); }
-.stage .after { left: calc(var(--axis) + var(--half, 0px)); }
-.stage.whole .pivot { color: inherit; left: 50%; }
+/* The stage: every word is centered on the same spot. */
+.stage { position: relative; display: grid; align-items: center; overflow: hidden; }
+.stage .word { min-width: 0; text-align: center; height: 1.5em; line-height: 1.5; font-family: var(--read); font-weight: 500; white-space: pre; font-variant-ligatures: none; font-kerning: none; }
 .stage .rule { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
-.stage .rule::after { content: ''; position: absolute; left: var(--axis); width: 2px; margin-left: -1px; height: .9rem; background: var(--soft); }
+.stage .rule::after { content: ''; position: absolute; left: 50%; width: 2px; margin-left: -1px; height: .9rem; background: var(--mark); }
 .stage .rule.top { top: calc(50% - var(--reach)); }
 .stage .rule.bottom { top: calc(50% + var(--reach)); }
 .stage .rule.bottom::after { bottom: 0; }
-.stage.whole .rule::after { left: 50%; }
 .no-guides .rule { display: none; }
 
 .bar { display: flex; align-items: center; gap: .25rem; padding: calc(.6rem + env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) .6rem max(.75rem, env(safe-area-inset-left)); }
@@ -71,7 +64,8 @@ svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-wi
 #library .bar, #shelf { padding-left: var(--gap); padding-right: var(--gap); }
 .wordmark { font-weight: 650; }
 #hero-stage { height: clamp(11rem, 34vh, 20rem); --reach: clamp(4rem, 13vh, 7rem); }
-.hero-copy { padding: 1.5rem var(--gap) 3rem calc(var(--axis) - 2.5rem); display: grid; gap: .9rem; max-width: 60rem; }
+.hero-copy { padding: 1.5rem var(--gap) 3rem; display: grid; gap: .9rem; justify-items: center; text-align: center; }
+.hero-copy .actions { justify-content: center; }
 .hero-copy p { max-width: 34rem; color: var(--soft); }
 .hero-copy .actions { margin-top: .5rem; }
 .shelf-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: 1.25rem 0; border-top: 1px solid var(--line); }
@@ -102,6 +96,9 @@ svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-wi
 #about dt { font-weight: 650; margin-bottom: .25rem; }
 #about dd { max-width: 34rem; }
 #about p.muted { max-width: 46rem; margin-top: .6rem; }
+
+#fine-print { margin: 0 var(--gap); border-top: 1px solid var(--line); padding: 1.25rem 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1.5rem; font-size: .925rem; }
+#fine-print a { color: inherit; padding: .4rem 0; }
 
 /* Reader */
 #reader { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }

@@ -37,14 +37,6 @@ test('text without spaces is segmented and rejoins exactly', () => {
 test('very long tokens are broken up', () => {
   assert.ok(tok('https://example.com/' + 'a'.repeat(100)).words.every(w => w.length <= 28));
 });
-test('focus letter sits left of centre and skips punctuation', () => {
-  assert.equal(E.focusIndex('I'), 0);
-  assert.equal(E.focusIndex('word'), 1);
-  assert.equal(E.focusIndex('remember'), 2);
-  assert.equal(E.focusIndex('“remember,”'), 3);
-  assert.equal(E.focusIndex('internationalize'), 4);
-  assert.deepEqual(E.splitAtFocus(['in', 'the', 'end']), ['in t', 'h', 'e end']);
-});
 test('chosen wpm is the true average, pauses included', () => {
   const t = tok('One two, three. '.repeat(100));
   assert.ok(Math.abs(E.buildTiming(t).ms(0, 300, 300) - 60000) < 1e-6);
