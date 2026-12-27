@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Countdown Timer</title>
+<meta name="claude:search" content="A full-screen countdown timer that shades in the screen while you wait. Set a length or a clock time, then watch it as a running track, ring, grid of squares, crayon scribble, rising water, layered sand or a day of sun. Bold flat colours, large numbers. Also called a visual timer or time-passing visualizer.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wght@800&family=Instrument+Sans:wght@500;600;700&display=swap">
+<style>
+:root { --bg:#ffd84d; --ink:#12235a; --empty:#f2c21f; --hot:#1b3fae; }
+* { box-sizing:border-box; min-width:0; }
+[hidden] { display:none !important; }
+html, body { height:100%; margin:0; }
+body { background:var(--bg); color:var(--ink); font:500 16px/1.4 "Instrument Sans", system-ui, sans-serif; overflow:hidden; display:flex; flex-direction:column; }
+button, input { font:inherit; color:inherit; }
+button { cursor:pointer; border:0; background:none; min-height:44px; touch-action:manipulation; }
+:focus-visible { outline:3px solid currentColor; outline-offset:2px; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+
+#stage { flex:1; position:relative; min-height:0; overflow:hidden; }
+#stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+#stage.swap canvas { animation:swap .6s ease-out; }
+@keyframes swap { from { opacity:0; } }
+.idle #stage { cursor:none; }
+
+/* Setup panel */
+#dock { background:var(--ink); color:var(--bg); padding:18px max(16px, 3vw) 20px; display:grid; gap:16px 36px; max-height:66%; overflow-y:auto; grid-template-columns:minmax(0, 340px) minmax(0, 1fr); }
+#dock.look { grid-template-columns:minmax(0, 1fr); }
+.col { display:grid; gap:14px; align-content:start; }
+.tabs { display:flex; gap:18px; }
+.tabs button { padding:0; font-weight:600; opacity:.65; border-bottom:3px solid transparent; }
+.tabs [aria-pressed=true] { opacity:1; border-color:currentColor; }
+.fields { display:flex; gap:10px; }
+.fields label { flex:1; font-size:14px; }
+.fields input { display:block; width:100%; height:62px; padding:0 4px; border:0; border-radius:8px; background:var(--bg); color:var(--ink); font:800 32px "Anybody", system-ui, sans-serif; text-align:center; appearance:textfield; -moz-appearance:textfield; }
+.fields input::-webkit-inner-spin-button { display:none; }
+.fields input:focus-visible { outline-color:var(--bg); }
+.chips { display:flex; gap:6px; flex-wrap:wrap; }
+.chips button { flex:1 0 auto; padding:0 8px; border-radius:8px; box-shadow:inset 0 0 0 1.5px color-mix(in srgb, currentColor 45%, transparent); white-space:nowrap; }
+.chips button:hover { background:color-mix(in srgb, currentColor 14%, transparent); }
+#note { margin:0; font-size:15px; min-height:1.4em; }
+.go { width:100%; min-height:56px; border-radius:8px; background:var(--bg); color:var(--ink); font-weight:700; font-size:19px; }
+.go:active, #bar button:active { transform:translateY(1px); }
+
+#views { display:grid; grid-template-columns:repeat(8, minmax(0, 1fr)); gap:10px; }
+#views button { padding:0; text-align:left; font-size:15px; font-weight:600; }
+#views canvas { display:block; width:100%; aspect-ratio:4/3; border-radius:8px; margin-bottom:5px; box-shadow:0 0 0 1.5px color-mix(in srgb, var(--bg) 35%, transparent); }
+#views [aria-pressed=true] canvas { box-shadow:0 0 0 3px var(--ink), 0 0 0 6px var(--bg); }
+#views [aria-pressed=true] span { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:4px; }
+.row { display:flex; flex-wrap:wrap; gap:10px 28px; align-items:center; justify-content:space-between; }
+#colours { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+#colours button { width:44px; height:44px; padding:0; border-radius:50%; border:4px solid var(--ink); }
+#colours [aria-pressed=true] { box-shadow:0 0 0 3px var(--bg); }
+#hueWrap { display:flex; align-items:center; gap:10px; font-size:15px; }
+#hue { width:130px; height:44px; margin:0; appearance:none; background:none; }
+#hue::-webkit-slider-runnable-track { height:12px; border-radius:6px; background:linear-gradient(90deg in hsl longer hue, hsl(0 80% 60%), hsl(360 80% 60%)); }
+#hue::-moz-range-track { height:12px; border-radius:6px; background:linear-gradient(90deg in hsl longer hue, hsl(0 80% 60%), hsl(360 80% 60%)); }
+#hue::-webkit-slider-thumb { appearance:none; width:24px; height:24px; margin-top:-6px; border-radius:50%; background:var(--bg); border:4px solid var(--ink); box-shadow:0 0 0 2px var(--bg); }
+#hue::-moz-range-thumb { width:18px; height:18px; border-radius:50%; background:var(--bg); border:4px solid var(--ink); box-shadow:0 0 0 2px var(--bg); }
+.pair { display:flex; border-radius:8px; box-shadow:inset 0 0 0 1.5px color-mix(in srgb, currentColor 45%, transparent); }
+.pair button { padding:0 14px; border-radius:8px; font-weight:600; }
+.pair [aria-pressed=true] { background:var(--bg); color:var(--ink); }
+
+/* Controls while running */
+#bar { position:absolute; left:50%; bottom:max(16px, 2.5vh); translate:-50% 0; display:flex; gap:2px; padding:5px; border-radius:14px; background:var(--ink); color:var(--bg); max-width:calc(100% - 20px); transition:opacity .3s, transform .3s; }
+#bar button { padding:0 13px; border-radius:9px; font-weight:600; font-size:15px; white-space:nowrap; }
+#bar button:hover { background:color-mix(in srgb, currentColor 16%, transparent); }
+#bar #pause { background:var(--bg); color:var(--ink); min-width:84px; }
+.idle #bar:not(:focus-within) { opacity:0; transform:translateY(12px); pointer-events:none; }
+
+#done { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:16px; padding:20px; }
+#done > div { background:var(--ink); color:var(--bg); padding:28px 32px; border-radius:16px; text-align:center; max-width:460px; }
+#done h1 { font:800 clamp(38px, 9vw, 60px)/1 "Anybody", system-ui, sans-serif; margin:0 0 10px; }
+#done p { margin:0 0 20px; font-size:17px; }
+#done .chips button { padding:0 16px; font-weight:600; }
+#done #again { background:var(--bg); color:var(--ink); }
+
+@media (max-width:900px) {
+  #dock { grid-template-columns:minmax(0, 1fr); gap:14px; }
+  #views { display:flex; overflow-x:auto; padding:6px; margin:-6px; scrollbar-width:none; }
+  #views button { flex:0 0 92px; }
+  .go { position:sticky; bottom:0; }
+}
+@media (max-width:640px) {
+  #bar { flex-wrap:wrap; justify-content:center; width:calc(100% - 20px); }
+  #bar button { flex:1 0 22%; padding:0 6px; }
+  .fields input { height:52px; font-size:27px; }
+}
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <div id="spoken" class="sr" role="timer"></div>
+  <div id="bar" role="toolbar" aria-label="Timer controls" hidden>
+    <button id="pause">Pause</button>
+    <button id="less" aria-label="Take off 1 minute">−1 min</button>
+    <button id="more" aria-label="Add 1 minute">+1 min</button>
+    <button id="look">Look</button>
+    <button id="read">Numbers</button>
+    <button id="sound">Sound on</button>
+    <button id="full">Full screen</button>
+    <button id="end">End</button>
+  </div>
+  <section id="done" hidden>
+    <div>
+      <h1>Time’s up</h1>
+      <p id="ago" role="status"></p>
+      <div class="chips"><button id="again">Go again</button><button id="five">5 more minutes</button><button id="fresh">New timer</button></div>
+    </div>
+  </section>
+</main>
+
+<section id="dock" aria-label="Timer setup">
+  <div class="col" id="timeCol">
+    <div class="tabs" role="group" aria-label="Set the timer by">
+      <button id="byFor" aria-pressed="true">Wait for</button>
+      <button id="byUntil" aria-pressed="false">Wait until</button>
+    </div>
+    <div id="forBox" class="col">
+      <div class="fields">
+        <label>Hours<input id="hh" type="number" inputmode="numeric" min="0" max="99"></label>
+        <label>Minutes<input id="mm" type="number" inputmode="numeric" min="0" max="999"></label>
+        <label>Seconds<input id="ss" type="number" inputmode="numeric" min="0" max="59"></label>
+      </div>
+      <div class="chips" id="presets"></div>
+    </div>
+    <div id="untilBox" class="fields" hidden><label>Clock time<input id="until" type="time"></label></div>
+    <p id="note" role="status"></p>
+    <button class="go" id="start">Start</button>
+  </div>
+  <div class="col">
+    <div id="views" role="group" aria-label="View"></div>
+    <div class="row">
+      <div id="colours" role="group" aria-label="Colours"></div>
+      <label id="hueWrap">Your own colour <input id="hue" type="range" min="0" max="359"></label>
+      <div class="pair" role="group" aria-label="Direction">
+        <button id="dirFill">Fill up</button><button id="dirDrain">Empty out</button>
+      </div>
+    </div>
+    <button class="go" id="closeLook" hidden>Back to the timer</button>
+  </div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const rnd = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+/* ---------- Colours ---------- */
+const PALETTES = [
+  { name:'Lido',      bg:'#ffd84d', ink:'#12235a', empty:'#f0bf1c', on:'#ffffff', f:['#1b3fae','#2257d6','#1686d9','#0f9cc0','#12a088'] },
+  { name:'Race day',  bg:'#f9c6d3', ink:'#4a0d1c', empty:'#efa5b8', on:'#ffffff', f:['#d6322f','#e2472f','#ee6236','#d93f6b','#b01f56'] },
+  { name:'Orchard',   bg:'#dcebb8', ink:'#12351f', empty:'#c0d791', on:'#ffffff', f:['#1f6b3a','#2f8a45','#5a9c35','#c98a10','#c8502b'] },
+  { name:'Sherbet',   bg:'#ffffff', ink:'#2a2140', empty:'#ece6f2', on:'#ffffff', f:['#f0437c','#f28a12','#17a99b','#2f78f0','#8050ea'] },
+  { name:'Late night',bg:'#1c1440', ink:'#f1e6ff', empty:'#32266a', on:'#1c1440', f:['#ff7a9c','#ff9d7a','#ffc76b','#b98cff','#7aa8ff'] },
+  { name:'Graphite',  bg:'#e4e4e0', ink:'#1a1a1c', empty:'#cbcbc6', on:'#ffffff', f:['#2b2b2f','#47474d','#64646b','#55555c','#38383d'] },
+];
+const hsl = (h, s, l) => {
+  const f = n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  return '#' + f(0) + f(8) + f(4);
+};
+const ownPalette = h => ({ name:'Your own', bg:hsl(h, .85, .85), ink:hsl(h, .6, .17), empty:hsl(h, .6, .74), on:'#ffffff',
+  f:[hsl(h, .7, .36), hsl((h + 14) % 360, .7, .42), hsl((h + 32) % 360, .68, .46), hsl((h + 340) % 360, .66, .44), hsl((h + 180) % 360, .6, .4)] });
+const mix = (a, b, t) => {
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+};
+const ramp = (list, t) => { const x = clamp(t) * (list.length - 1), i = Math.min(list.length - 2, Math.floor(x)); return mix(list[i], list[i + 1], x - i); };
+
+/* ---------- Saved choices ---------- */
+const KEY = 'countdown-timer-v1';
+const S = { view:'track', pal:0, hue:285, drain:false, read:'left', sound:true, by:'for', len:[0, 30, 0], until:'', run:null };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const palette = () => S.pal === 'own' ? ownPalette(S.hue) : PALETTES[S.pal] || PALETTES[0];
+let P = palette();
+
+/* ---------- Text ---------- */
+const pad = n => String(n).padStart(2, '0');
+const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`; };
+const words = ms => {
+  const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, r = s % 60;
+  return [h && `${h} hr`, m && `${m} min`, r && !h && `${r} sec`].filter(Boolean).join(' ') || '0 sec';
+};
+const wall = at => new Date(at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' });
+
+/* Big numbers sit in fixed cells so they never jitter. mode: 'halo' puts a ground-coloured edge round them. */
+function numbers(g, I, cx, cy, maxW, maxH, colour, halo) {
+  if (!I.big) return;
+  const chars = [...I.big], font = s => `800 ${s}px Anybody, system-ui, sans-serif`;
+  const unit = c => /\d/.test(c) ? .72 : /[:.\s]/.test(c) ? .34 : .86;
+  const wide = chars.reduce((n, c) => n + unit(c), 0);
+  const size = Math.min(maxW / wide, maxH / (I.small ? 1.12 : .8));
+  let x = cx - wide * size / 2;
+  const y = cy + size * (I.small ? .2 : .36), sub = Math.max(13, Math.min(18, maxW / 14), size * .15);
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.fillStyle = colour;
+  const put = (s, X, Y, lw) => { if (halo) { g.strokeStyle = halo; g.lineWidth = lw; g.strokeText(s, X, Y); } };
+  const draw = fill => {
+    let X = x; g.font = font(size);
+    for (const c of chars) { const u = unit(c) * size; fill ? g.fillText(c, X + u / 2, Y0) : put(c, X + u / 2, Y0, size * .2); X += u; }
+    if (I.small) { g.font = `600 ${sub}px "Instrument Sans", system-ui, sans-serif`; fill ? g.fillText(I.small, cx, Y0 + sub * 1.75) : put(I.small, cx, Y0 + sub * 1.75, sub * .7); }
+  };
+  const Y0 = y;
+  draw(false); draw(true);
+}
+
+/* ---------- Views: each draws amount p (0..1) into w x h. c is a private cache. ---------- */
+function track(g, w, h, p, t, I) {
+  const m = Math.min(w, h), LAPS = 4, inset = m * .035, lw = m * .062, x = clamp(p) * LAPS;
+  const lap = Math.min(LAPS - 1, Math.floor(x));
+  const lane = i => { const o = inset + lw * (i + .5), W = w - 2 * o, H = h - 2 * o; return { o, W, H, r:Math.min(W, H) / 2 }; };
+  const path = L => { g.beginPath(); g.moveTo(w / 2, L.o); g.arcTo(L.o + L.W, L.o, L.o + L.W, L.o + L.H, L.r); g.arcTo(L.o + L.W, L.o + L.H, L.o, L.o + L.H, L.r); g.arcTo(L.o, L.o + L.H, L.o, L.o, L.r); g.arcTo(L.o, L.o, L.o + L.W, L.o, L.r); g.lineTo(w / 2, L.o); };
+  const length = L => 2 * (L.W - 2 * L.r) + 2 * (L.H - 2 * L.r) + TAU * L.r;
+  const at = (L, s) => {
+    const a = L.W / 2 - L.r, b = L.H - 2 * L.r, q = L.r * TAU / 4, l = L.o, R = L.o + L.W, T = L.o, B = L.o + L.H;
+    const arc = (cx, cy, from) => [cx + Math.cos(from + s / L.r) * L.r, cy + Math.sin(from + s / L.r) * L.r];
+    if (s < a) return [w / 2 + s, T]; s -= a;
+    if (s < q) return arc(R - L.r, T + L.r, -TAU / 4); s -= q;
+    if (s < b) return [R, T + L.r + s]; s -= b;
+    if (s < q) return arc(R - L.r, B - L.r, 0); s -= q;
+    if (s < 2 * a) return [R - L.r - s, B]; s -= 2 * a;
+    if (s < q) return arc(l + L.r, B - L.r, TAU / 4); s -= q;
+    if (s < b) return [l, B - L.r - s]; s -= b;
+    if (s < q) return arc(l + L.r, T + L.r, TAU / 2); s -= q;
+    return [l + L.r + s, T];
+  };
+  for (let i = 0; i < LAPS; i++) {
+    const L = lane(i), len = length(L), done = clamp(x - i);
+    path(L); g.lineWidth = lw * .9; g.strokeStyle = P.empty; g.stroke();
+    if (done > 0) { g.strokeStyle = P.f[i]; g.setLineDash([done * len, len * 2]); g.stroke(); g.setLineDash([]); }
+  }
+  // finish line
+  const n = LAPS * 2, s = lw / 2;
+  for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? P.ink : P.bg; g.fillRect(w / 2 - s + j * s, inset + i * s, s + .5, s + .5); }
+  if (p > 0 && p < 1) {
+    const L = lane(lap), [X, Y] = at(L, (x - lap) * length(L));
+    if (!calm) { g.globalAlpha = .3 * (1 - (t * .8) % 1); g.fillStyle = P.ink; g.beginPath(); g.arc(X, Y, lw * (.5 + (t * .8) % 1), 0, TAU); g.fill(); g.globalAlpha = 1; }
+    g.fillStyle = P.ink; g.beginPath(); g.arc(X, Y, lw * .56, 0, TAU); g.fill();
+    g.fillStyle = P.bg; g.beginPath(); g.arc(X, Y, lw * .24, 0, TAU); g.fill();
+  }
+  const room = 2 * (inset + lw * LAPS);
+  numbers(g, { ...I, small:I.small && `${I.small}, lap ${lap + 1} of ${LAPS}` }, w / 2, h / 2, (w - room) * .78, (h - room) * .6, P.ink);
+}
+
+function ring(g, w, h, p, t, I) {
+  const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .385, lw = R * .22, a0 = -TAU / 4, a = a0 + TAU * clamp(p);
+  // the whole screen sweeps with it
+  g.fillStyle = P.empty; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, Math.hypot(w, h), a0, a); g.fill();
+  g.fillStyle = P.bg; g.beginPath(); g.arc(cx, cy, R + lw * .85, 0, TAU); g.fill();
+  g.lineWidth = lw; g.strokeStyle = P.empty; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+  const cg = g.createConicGradient(a0, cx, cy); [0, 1, 2, 3, 4].forEach(i => cg.addColorStop(i / 4, P.f[i]));
+  g.strokeStyle = cg; g.beginPath(); g.arc(cx, cy, R, a0, a); g.stroke();
+  g.strokeStyle = P.bg; g.lineWidth = Math.max(1.5, R * .012);
+  for (let i = 0; i < 60; i++) { const A = a0 + i / 60 * TAU, c = Math.cos(A), s = Math.sin(A); g.beginPath(); g.moveTo(cx + c * (R - lw * .52), cy + s * (R - lw * .52)); g.lineTo(cx + c * (R + lw * .52), cy + s * (R + lw * .52)); g.stroke(); }
+  if (p > 0 && p < 1) { g.fillStyle = P.ink; g.beginPath(); g.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, lw * .66, 0, TAU); g.fill(); }
+  // thin inner ring: this minute
+  const r2 = R - lw * .95; g.lineWidth = lw * .16; g.lineCap = 'round';
+  g.strokeStyle = P.empty; g.beginPath(); g.arc(cx, cy, r2, 0, TAU); g.stroke();
+  g.strokeStyle = P.ink; g.beginPath(); g.arc(cx, cy, r2, a0, a0 + TAU * ((I.elapsed / 60000) % 1)); g.stroke(); g.lineCap = 'butt';
+  numbers(g, I, cx, cy, r2 * 1.62, r2 * .95, P.ink);
+}
+
+const unitFor = total => { // one square per minute, finer for short waits, coarser for very long ones
+  const s = total / 1000;
+  if (s >= 1200) return [60, 300, 600, 1800, 3600].find(u => s / u <= 300) || 3600;
+  return [1, 5, 10, 15, 30].find(u => s / u <= 80) || 30;
+};
+function squares(g, w, h, p, t, I) {
+  const u = unitFor(I.total), n = Math.max(1, Math.ceil(I.total / 1000 / u)), pad = Math.min(w, h) * .03;
+  const top = I.big ? h * .24 : 0, W = w - 2 * pad, H = h - top - (I.big ? pad : 2 * pad), y0 = I.big ? top : pad;
+  const rows = clamp(Math.round(Math.sqrt(n * H / W)), 1, n), x = clamp(p) * n;
+  const gap = Math.min(8, Math.max(1.5, H / rows * .07));
+  let i = 0;
+  for (let r = 0; r < rows; r++) {
+    const c = Math.floor(n * (r + 1) / rows) - Math.floor(n * r / rows), cw = W / c, ch = H / rows;
+    for (let k = 0; k < c; k++, i++) {
+      const X = pad + k * cw + gap / 2, Y = y0 + r * ch + gap / 2, bw = cw - gap, bh = ch - gap, d = clamp(x - i), rad = Math.min(bw, bh) * .1;
+      g.fillStyle = P.empty; g.beginPath(); g.roundRect(X, Y, bw, bh, rad); g.fill();
+      if (d <= 0) continue;
+      g.fillStyle = ramp(P.f, (r + k / c) / rows);
+      if (d >= 1) { g.beginPath(); g.roundRect(X, Y, bw, bh, rad); g.fill(); }
+      else {
+        g.save(); g.beginPath(); g.roundRect(X, Y, bw, bh, rad); g.clip(); g.fillRect(X, Y + bh * (1 - d), bw, bh * d); g.restore();
+        g.strokeStyle = P.ink; g.lineWidth = Math.max(2, gap * .7); g.globalAlpha = calm ? 1 : .55 + .45 * Math.sin(t * 4); g.beginPath(); g.roundRect(X, Y, bw, bh, rad); g.stroke(); g.globalAlpha = 1;
+      }
+    }
+  }
+  numbers(g, { ...I, small:I.small && `${I.small}, each square is ${words(u * 1000)}` }, w / 2, top / 2, w * .8, top * .76, P.ink);
+}
+
+function speckle(c, key, make) { if (c.sk !== key) { c.sk = key; const o = document.createElement('canvas'); o.width = o.height = 256; make(o.getContext('2d')); c.sp = o; } return c.sp; }
+
+function crayon(g, w, h, p, t, I, c) {
+  const m = Math.min(w, h) * .035, gap = Math.max(4, Math.min(w, h) / 62), lean = h * .28, x0 = m - lean, x1 = w - m + lean;
+  const n = Math.ceil((x1 - x0) / gap), u = clamp(p) * n, whole = Math.floor(u), dpr = g.canvas.width / w;
+  const line = i => { // endpoints of stroke i, trimmed to the paper
+    const x = x0 + i * gap, X = y => x + lean / 2 - lean * (y - m) / (h - 2 * m) ;
+    let a = m + rnd(i) * gap * 1.4, b = h - m - rnd(i + .5) * gap * 1.4;
+    const yAt = v => m + (x + lean / 2 - v) / lean * (h - 2 * m);
+    a = Math.max(a, yAt(w - m - rnd(i + .2) * gap)); b = Math.min(b, yAt(m + rnd(i + .7) * gap));
+    return b <= a ? null : i % 2 ? [X(b), b, X(a), a] : [X(a), a, X(b), b];
+  };
+  const colour = i => P.f[Math.min(4, Math.floor(i / n * 5))];
+  const stroke = (G, i, d) => {
+    const L = line(i); if (!L) return null;
+    const ex = L[0] + (L[2] - L[0]) * d, ey = L[1] + (L[3] - L[1]) * d; G.strokeStyle = colour(i); G.lineCap = 'round';
+    for (let k = 0; k < 4; k++) {
+      const o = (k - 1.5) * gap * .34, j = (rnd(i * 7 + k) - .5) * gap * .9;
+      G.globalAlpha = .5 + rnd(i * 3 + k) * .4; G.lineWidth = gap * (.32 + rnd(i * 5 + k) * .3);
+      G.beginPath(); G.moveTo(L[0] + o, L[1]); G.quadraticCurveTo((L[0] + ex) / 2 + o + j * d, (L[1] + ey) / 2, ex + o, ey); G.stroke();
+    }
+    G.globalAlpha = 1; return [ex, ey];
+  };
+  const key = [w, h, dpr, P.bg, ...P.f].join();
+  if (c.key !== key || whole < c.n) { c.key = key; c.n = 0; c.o = c.o || document.createElement('canvas'); c.o.width = w * dpr; c.o.height = h * dpr; c.g = c.o.getContext('2d'); c.g.scale(dpr, dpr); }
+  while (c.n < whole) stroke(c.g, c.n++, 1);
+  g.drawImage(c.o, 0, 0, w, h);
+  const tip = p < 1 && p > 0 ? stroke(g, whole, u - whole) : null;
+  // paper tooth shows through the wax
+  g.fillStyle = g.createPattern(speckle(c, P.bg, q => { q.fillStyle = P.bg; for (let i = 0; i < 5200; i++) { q.globalAlpha = .25 + rnd(i + .1) * .6; q.fillRect(rnd(i) * 256, rnd(i + .4) * 256, 1 + rnd(i + .6) * 1.6, 1 + rnd(i + .8)); } }), 'repeat');
+  g.fillRect(0, 0, w, h);
+  numbers(g, I, w / 2, h / 2, w * .66, h * .36, P.ink, P.bg);
+  if (tip) {
+    const s = gap * 1.7; g.save(); g.translate(...tip); g.rotate(-.75);
+    g.fillStyle = colour(whole); g.beginPath(); g.moveTo(0, 0); g.lineTo(s * 1.5, -s * .8); g.lineTo(s * 1.5, s * .8); g.fill();
+    g.fillStyle = P.ink; g.fillRect(s * 1.5, -s * .95, s * .5, s * 1.9); g.fillStyle = colour(whole); g.fillRect(s * 2, -s * .95, s * 5.5, s * 1.9);
+    g.fillStyle = P.ink; g.fillRect(s * 2.7, -s * .95, s * .3, s * 1.9); g.fillRect(s * 6.6, -s * .95, s * .3, s * 1.9); g.restore();
+  }
+}
+
+function twoTone(g, w, h, I, below, colour) { // numbers change colour where the fill covers them
+  numbers(g, I, w / 2, h / 2, w * .76, h * .42, P.ink);
+  g.save(); below(); g.clip(); numbers(g, I, w / 2, h / 2, w * .76, h * .42, colour); g.restore();
+}
+
+function water(g, w, h, p, t, I) {
+  const A = Math.min(w, h) * .016 * clamp(Math.min(p, 1 - p) * 30, 0, 1), base = h * (1 - clamp(p)), T = calm ? 0 : t;
+  const f = (x, k) => base + A * (Math.sin(x / w * 9 + T * 1.1 + k) + .6 * Math.sin(x / w * 17 - T * .8 + k * 2)) - k * A * .9;
+  const shape = k => { g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w + 8; x += 8) g.lineTo(x, f(x, k)); g.lineTo(w + 8, h); g.closePath(); };
+  if (p <= 0) return numbers(g, I, w / 2, h / 2, w * .76, h * .42, P.ink);
+  shape(1.6); g.fillStyle = P.f[3]; g.fill();
+  const bx = w * (.9 + (calm ? 0 : .03 * Math.sin(t * .13))), s = Math.min(w, h) * .055, by = f(bx, 0);
+  if (by > s * 2.2) { // paper boat
+    g.save(); g.translate(bx, by + s * .12); g.rotate(Math.atan2(f(bx + 12, 0) - f(bx - 12, 0), 24) * 1.4);
+    g.fillStyle = P.on === P.bg ? P.ink : '#fff'; g.beginPath(); g.moveTo(-s * .55, -s * .4); g.lineTo(0, -s * 1.55); g.lineTo(s * .55, -s * .4); g.fill();
+    g.fillStyle = P.f[4]; g.beginPath(); g.moveTo(-s * 1.3, -s * .6); g.lineTo(0, -s * .3); g.lineTo(s * 1.3, -s * .6); g.lineTo(s * .75, s * .3); g.lineTo(-s * .75, s * .3); g.fill(); g.restore();
+  }
+  const gr = g.createLinearGradient(0, base, 0, h); gr.addColorStop(0, P.f[2]); gr.addColorStop(1, P.f[0]);
+  shape(0); g.fillStyle = gr; g.fill();
+  g.save(); shape(0); g.clip(); g.strokeStyle = P.on; g.lineWidth = 1.5;
+  if (!calm) for (let i = 0; i < 16; i++) { const q = (t * (.04 + rnd(i) * .05) + rnd(i + .3)) % 1, r = 2 + rnd(i + .6) * Math.min(w, h) * .011; g.globalAlpha = .5 * (1 - q); g.beginPath(); g.arc(rnd(i + .9) * w + Math.sin(t + i) * 6, h - q * (h - base), r, 0, TAU); g.stroke(); }
+  g.restore();
+  twoTone(g, w, h, I, () => shape(0), P.on);
+}
+
+function sand(g, w, h, p, t, I, c) {
+  const N = 20, bands = 60, q = clamp(p);
+  const xs = w * (.5 + .36 * Math.sin(q * 41));
+  const top = (x, k, live) => {
+    const e = clamp(Math.min(k, 1 - k) * 9), z = x / w;
+    const hill = Math.sin(z * 5 + k * 23) * .5 + Math.sin(z * 11 - k * 31) * .28 + Math.sin(z * 2.3 + k * 9) * .5;
+    return h - h * k - e * h * .045 * hill - (live ? e * h * .05 * Math.exp(-(((x - xs) / (w * .1)) ** 2)) : 0);
+  };
+  const shape = (k, live) => { g.beginPath(); g.moveTo(0, h); for (let i = 0; i <= bands; i++) g.lineTo(i / bands * w, top(i / bands * w, k, live)); g.lineTo(w, h); g.closePath(); };
+  const last = Math.min(N - 1, Math.floor(q * N)), tone = i => i % 2 ? P.f[(i >> 1) % 5] : mix(P.f[(i >> 1) % 5], P.bg, .28);
+  if (q > 0) {
+    g.save(); shape(q, true); g.clip();
+    g.fillStyle = tone(last); g.fillRect(0, 0, w, h);
+    for (let k = last; k > 0; k--) { shape(k / N); g.fillStyle = tone(k - 1); g.fill(); }
+    g.fillStyle = g.createPattern(speckle(c, P.ink + P.bg, s => { for (let i = 0; i < 6000; i++) { s.globalAlpha = .08 + rnd(i + .1) * .2; s.fillStyle = i % 2 ? P.ink : P.bg; s.fillRect(rnd(i) * 256, rnd(i + .4) * 256, 1.5, 1.5); } }), 'repeat');
+    g.fillRect(0, 0, w, h); g.restore();
+  }
+  if (I.live && q < 1) {
+    const land = top(xs, q, true), m = Math.min(w, h); g.fillStyle = tone(last);
+    for (let i = 0; i < 150; i++) { const f = calm ? rnd(i) : (t * .75 + rnd(i)) % 1, r = m * (.002 + rnd(i + .2) * .003); g.fillRect(xs + (rnd(i + .7) - .5) * m * (.008 + f * .028), f * f * land, r, r * 1.6); }
+  }
+  twoTone(g, w, h, I, () => shape(q, true), P.on);
+}
+
+const SKY = [
+  ['#3b3478','#8a5796','#f0a08a'], ['#2a6fb8','#3f8fd0','#9fd3ea'], ['#1f74c9','#3c92dc','#a9dcf2'],
+  ['#2c62ab','#5f86bd','#f6cf8a'], ['#4a3a86','#a4527f','#f5854f'], ['#14123c','#2a2260','#59407f'] ];
+function sun(g, w, h, p, t, I) {
+  const m = Math.min(w, h), hz = h * .8, q = clamp(p), sky = [0, 1, 2].map(i => ramp(SKY.map(s => s[i]), q));
+  const gr = g.createLinearGradient(0, 0, 0, hz); sky.forEach((s, i) => gr.addColorStop(i / 2, s)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const night = clamp((q - .82) / .18); g.fillStyle = '#fff';
+  if (night) for (let i = 0; i < 90; i++) { g.globalAlpha = night * (.35 + .65 * rnd(i + .4)) * (calm ? 1 : .7 + .3 * Math.sin(t * 1.5 + i)); g.beginPath(); g.arc(rnd(i) * w, rnd(i + .7) * hz, m * .0012 + rnd(i + .2) * m * .0022, 0, TAU); g.fill(); }
+  g.globalAlpha = 1;
+  const rx = w * .42, ry = hz * .84, pos = k => [w / 2 - Math.cos(k * Math.PI) * rx, hz - Math.sin(k * Math.PI) * ry], dots = 60;
+  for (let i = 0; i <= dots; i++) { const [X, Y] = pos(i / dots), past = i / dots <= q; g.globalAlpha = past ? 1 : .4; g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, m * (past ? .0062 : .0032), 0, TAU); g.fill(); }
+  g.globalAlpha = 1;
+  const [X, Y] = pos(q), low = 1 - Math.sin(q * Math.PI), R = m * (.062 + low * .02), disc = mix('#ffe27a', '#ff7a45', low * low);
+  g.fillStyle = disc; for (const [k, a] of [[2.1, .12], [1.5, .2], [1, 1]]) { g.globalAlpha = a; g.beginPath(); g.arc(X, Y, R * k, 0, TAU); g.fill(); } g.globalAlpha = 1;
+  const dark = clamp(Math.abs(q - .42) * 1.7), hill = (y, a, f, o, day, dusk) => { g.fillStyle = mix(day, dusk, dark); g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) g.lineTo(x, y + a * (Math.sin(x / w * f + o) + .4 * Math.sin(x / w * f * 2.3 + o * 2))); g.lineTo(w + 12, h); g.fill(); };
+  hill(hz, h * .022, 7, 1, '#7fb6a2', '#4a3a72'); hill(h * .87, h * .025, 5, 3.4, '#3f9168', '#2c2458'); hill(h * .95, h * .02, 6, 5.2, '#1f6a4a', '#191540');
+  numbers(g, I, w / 2, hz * .56, w * .56, hz * .36, '#ffffff');
+}
+
+const VIEWS = [['track','Track',track],['ring','Ring',ring],['squares','Squares',squares],['crayon','Crayon',crayon],['water','Water',water],['sand','Sand',sand],['sun','Sun',sun]];
+const FN = Object.fromEntries(VIEWS.map(v => [v[0], v[2]])), CACHE = Object.fromEntries(VIEWS.map(v => [v[0], {}]));
+if (S.view !== 'all' && !FN[S.view]) S.view = 'track';
+const viewAt = done => S.view === 'all' ? VIEWS[Math.min(VIEWS.length - 1, Math.floor(clamp(done) * VIEWS.length))][0] : S.view;
+
+/* ---------- Timer. S.run = { total, end, left, over } ; left is set while paused ---------- */
+const leftMs = () => S.run ? Math.max(0, S.run.left ?? S.run.end - Date.now()) : 0;
+function setLength() { // chosen wait in ms, or 0
+  if (S.by === 'for') return ((S.len[0] * 60 + S.len[1]) * 60 + S.len[2]) * 1000;
+  const m = /^(\d\d):(\d\d)/.exec(S.until); if (!m) return 0;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); if (d <= Date.now()) d.setDate(d.getDate() + 1);
+  return d - Date.now();
+}
+let audio, lock, looking = false, finishedAt = 0, demo0 = performance.now(), demoView = '';
+function wakeAudio() { try { audio ??= new AudioContext(); audio.resume(); } catch {} }
+function chime() {
+  if (!S.sound || !audio) return;
+  for (let r = 0; r < 3; r++) [523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => {
+    const o = audio.createOscillator(), v = audio.createGain(), at = audio.currentTime + r * 1.5 + i * .16;
+    o.type = 'triangle'; o.frequency.value = hz; v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(.28, at + .02); v.gain.exponentialRampToValueAtTime(.001, at + .9);
+    o.connect(v).connect(audio.destination); o.start(at); o.stop(at + 1);
+  });
+}
+async function stayAwake() { try { if (S.run && !S.run.over && S.run.left == null && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); else { await lock?.release(); lock = null; } } catch {} }
+function begin(ms) { wakeAudio(); S.run = { total:ms, end:Date.now() + ms, left:null, over:false }; looking = false; finishedAt = 0; save(); sync(); stir(); stayAwake(); }
+function togglePause() { const r = S.run; if (!r || r.over) return; wakeAudio(); if (r.left == null) r.left = leftMs(); else { r.end = Date.now() + r.left; r.left = null; } save(); sync(); stayAwake(); }
+function shift(ms) { const r = S.run; if (!r || r.over || leftMs() + ms <= 0) return; r.total += ms; if (r.left == null) r.end += ms; else r.left += ms; save(); sync(); }
+function stop() { S.run = null; looking = false; demo0 = performance.now(); save(); sync(); stayAwake(); }
+function tick() {
+  const r = S.run;
+  if (r && !r.over && r.left == null && Date.now() >= r.end) {
+    r.over = true; looking = false; save();
+    if (Date.now() - r.end < 90000) { finishedAt = performance.now(); chime(); }
+    sync(); stayAwake();
+  }
+  if (r?.over) { const a = Date.now() - r.end; $('ago').textContent = `Your ${words(r.total)} finished ${a < 60000 ? 'just now' : words(Math.floor(a / 60000) * 60000) + ' ago'}.`; }
+  document.title = !r ? 'Countdown Timer' : r.over ? 'Time’s up' : `${clock(leftMs())}${r.left != null ? ' paused' : ''}`;
+  if (r && !r.over) { const m = Math.ceil(leftMs() / 60000), s = `${m} ${m === 1 ? 'minute' : 'minutes'} left`; if ($('spoken').textContent !== s) $('spoken').textContent = s; }
+  $('less').disabled = leftMs() <= 60000; $('less').style.opacity = $('less').disabled ? .4 : 1;
+  if (!r && S.by === 'until') noteLength();
+}
+
+/* ---------- Drawing loop ---------- */
+const cv = $('cv'), g = cv.getContext('2d'); let W = 0, H = 0, lastDraw = 0, shown = '';
+function fit() { const b = $('stage').getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = b.width; H = b.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); lastDraw = 0; }
+const sizer = new ResizeObserver(() => { fit(); draw(performance.now()); }); sizer.observe($('stage'));
+const LABEL = { left:'left', gone:'gone by', pct:'done', ends:'is when it ends', none:'' };
+function info() {
+  const r = S.run, total = r ? r.total : setLength() || 1800000, left = r ? leftMs() : total, gone = total - left;
+  const I = { total, elapsed:gone, live:!r || r.left == null, small:LABEL[S.read] };
+  I.big = { left:clock(left), gone:clock(Math.floor(gone / 1000) * 1000), pct:Math.floor(gone / total * 100) + '%', ends:wall(Date.now() + left), none:'' }[S.read];
+  if (r?.left != null) I.small = S.read === 'none' ? '' : 'paused'; if (r?.over) I.big = '';
+  if (!I.big) I.small = ''; return I;
+}
+function draw(now) {
+  if (W < 2 || H < 2) return;
+  const t = now / 1000, I = info(); let done = S.run ? I.elapsed / I.total : calm ? .6 : ((now - demo0) / 14000) % 1.08;
+  done = clamp(done); if (!S.run) I.elapsed = done * I.total;
+  const v = viewAt(done);
+  if (shown && shown !== v) { $('stage').classList.remove('swap'); void cv.offsetWidth; $('stage').classList.add('swap'); } shown = v;
+  const d = cv.width / W; g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+  FN[v](g, W, H, S.drain ? 1 - done : done, t, I, CACHE[v]);
+  if (finishedAt && !calm) { // paper confetti
+    const s = (now - finishedAt) / 1000; if (s > 9) finishedAt = 0;
+    for (let i = 0; i < 160; i++) {
+      const y = -40 + (s - rnd(i) * 3) * H * (.22 + rnd(i + .3) * .2), x = rnd(i + .6) * W + Math.sin(s * 2 + i) * 24, k = 7 + rnd(i + .8) * 9;
+      if (y < -30 || y > H + 20) continue; g.save(); g.translate(x, y); g.rotate(s * 2 + i); g.scale(1, Math.cos(s * 5 + i)); g.fillStyle = i % 6 === 5 ? P.bg : P.f[i % 5]; g.fillRect(-k / 2, -k, k, k * 2); g.restore();
+    }
+  }
+}
+function loop(now) { if (now - lastDraw > (calm ? 900 : 30)) { lastDraw = now; draw(now); } requestAnimationFrame(loop); }
+
+/* ---------- Setup panel ---------- */
+$('views').innerHTML = [...VIEWS, ['all', 'A bit of each']].map(([id, name]) => `<button data-v="${id}"><canvas width="240" height="180"></canvas><span>${name}</span></button>`).join('');
+$('presets').innerHTML = [5, 10, 15, 30, 45, 60].map(m => `<button data-m="${m}" aria-label="${m} minutes">${m === 60 ? '1h' : m + 'm'}</button>`).join('');
+$('colours').innerHTML = PALETTES.map((p, i) => `<button data-p="${i}" aria-label="${p.name}" title="${p.name}" style="background:linear-gradient(135deg, ${p.bg} 50%, ${p.f[0]} 50%)"></button>`).join('');
+function thumbs() {
+  const total = { total:2700000, elapsed:1650000, big:'', small:'', live:true };
+  for (const b of $('views').children) {
+    const q = b.querySelector('canvas').getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = P.bg; q.fillRect(0, 0, 240, 180);
+    if (b.dataset.v !== 'all') FN[b.dataset.v](q, 240, 180, .6, 1, total, {});
+    else ['water', 'squares', 'sun'].forEach((v, i) => { q.save(); q.beginPath(); q.rect(i * 80, 0, 80, 180); q.clip(); FN[v](q, 240, 180, .6, 1, total, {}); q.restore(); });
+  }
+}
+function paint() {
+  P = palette(); const r = document.documentElement; for (const k of ['bg', 'ink', 'empty']) r.style.setProperty('--' + k, P[k]);
+  r.style.colorScheme = 'light'; thumbs(); lastDraw = 0;
+}
+function noteLength() {
+  const ms = setLength(); $('start').disabled = !ms; $('start').style.opacity = ms ? 1 : .5;
+  $('note').textContent = ms ? S.by === 'for' ? `Ends at ${wall(Date.now() + ms)}` : `That’s ${words(Math.ceil(ms / 60000) * 60000)} from now` : S.by === 'for' ? 'Set a time above 0 to start.' : 'Pick the time you’re waiting for.';
+}
+const press = (el, on) => el.setAttribute('aria-pressed', on);
+function sync() {
+  const r = S.run, over = !!r?.over;
+  $('dock').hidden = !!r && !looking; $('dock').classList.toggle('look', looking); $('timeCol').hidden = !!r; $('closeLook').hidden = !looking;
+  $('bar').hidden = !r || over || looking; $('done').hidden = !over;
+  $('pause').textContent = r?.left != null ? 'Resume' : 'Pause'; $('sound').textContent = S.sound ? 'Sound on' : 'Sound off';
+  $('full').hidden = !document.documentElement.requestFullscreen; $('full').textContent = document.fullscreenElement ? 'Exit full' : 'Full screen';
+  press($('byFor'), S.by === 'for'); press($('byUntil'), S.by === 'until'); $('forBox').hidden = S.by !== 'for'; $('untilBox').hidden = S.by !== 'until';
+  for (const b of $('views').children) press(b, b.dataset.v === S.view);
+  for (const b of $('colours').children) press(b, +b.dataset.p === S.pal);
+  press($('dirFill'), !S.drain); press($('dirDrain'), S.drain); $('hue').value = S.hue;
+  noteLength(); tick(); lastDraw = 0;
+}
+const fillFields = () => ['hh', 'mm', 'ss'].forEach((id, i) => $(id).value = S.len[i]);
+['hh', 'mm', 'ss'].forEach((id, i) => {
+  $(id).addEventListener('input', () => { S.len[i] = clamp(Math.floor(+$(id).value) || 0, 0, [99, 999, 59][i]); save(); noteLength(); });
+  $(id).addEventListener('blur', fillFields); $(id).addEventListener('focus', () => $(id).select());
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && setLength()) begin(setLength()); });
+});
+$('until').addEventListener('input', () => { S.until = $('until').value; save(); noteLength(); });
+$('presets').addEventListener('click', e => { const m = e.target.dataset.m; if (m) { S.len = [Math.floor(m / 60), m % 60, 0]; fillFields(); save(); noteLength(); } });
+$('byFor').onclick = () => { S.by = 'for'; save(); sync(); };
+$('byUntil').onclick = () => { S.by = 'until'; if (!S.until) { const d = new Date(Date.now() + 3600000); S.until = `${pad(d.getHours())}:${pad(d.getMinutes())}`; $('until').value = S.until; } save(); sync(); };
+$('views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.view = b.dataset.v; demo0 = performance.now(); save(); sync(); } });
+$('colours').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.pal = +b.dataset.p; save(); paint(); sync(); } });
+$('hue').addEventListener('input', () => { S.hue = +$('hue').value; S.pal = 'own'; save(); paint(); sync(); });
+$('dirFill').onclick = () => { S.drain = false; save(); sync(); }; $('dirDrain').onclick = () => { S.drain = true; save(); sync(); };
+$('start').onclick = () => { const ms = setLength(); if (ms) begin(ms); };
+
+/* ---------- Running controls ---------- */
+const full = () => { try { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch(() => {}); } catch {} };
+const cycle = () => { const k = Object.keys(LABEL); S.read = k[(k.indexOf(S.read) + 1) % k.length]; save(); lastDraw = 0; };
+const mute = () => { S.sound = !S.sound; if (S.sound) wakeAudio(); save(); sync(); };
+$('pause').onclick = togglePause; $('less').onclick = () => shift(-60000); $('more').onclick = () => shift(60000);
+$('look').onclick = () => { looking = true; sync(); $('closeLook').focus({ preventScroll:true }); }; $('closeLook').onclick = () => { looking = false; sync(); stir(); };
+$('read').onclick = cycle; $('sound').onclick = mute; $('full').onclick = full; $('end').onclick = stop;
+$('again').onclick = () => begin(S.run.total); $('five').onclick = () => begin(300000); $('fresh').onclick = stop;
+let idle; function stir() { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => { if (S.run && !S.run.over && S.run.left == null && !looking) document.body.classList.add('idle'); }, 3500); }
+for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, stir, { passive:true });
+addEventListener('keydown', e => {
+  if (!S.run || S.run.over || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input')) return;
+  if (e.key === 'Escape' && looking) { looking = false; return sync(); }
+  if (e.key === ' ' && e.target.closest('button')) return; // the focused button handles it
+  const act = { ' ':togglePause, ArrowRight:() => shift(60000), ArrowLeft:() => shift(-60000), f:full, n:cycle, s:mute,
+    v:() => { const k = [...VIEWS.map(v => v[0]), 'all']; S.view = k[(k.indexOf(S.view) + 1) % k.length]; save(); sync(); } }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (act) { e.preventDefault(); act(); }
+});
+document.addEventListener('fullscreenchange', sync);
+document.addEventListener('visibilitychange', () => { tick(); stayAwake(); });
+
+/* A worker keeps the seconds honest when the tab is in the background */
+try { const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)']))); wk.onmessage = tick; wk.onerror = () => setInterval(tick, 250); } catch { setInterval(tick, 250); }
+
+$('until').value = S.until; fillFields(); paint(); sync(); fit(); stir(); requestAnimationFrame(loop);
+document.fonts?.load('800 40px Anybody').then(() => { lastDraw = 0; }).catch(() => {});
+}
+</script>
+</body>
+</html>
