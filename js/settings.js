@@ -25,20 +25,30 @@ function readable(color, bg, min) {
   return c;
 }
 
+/** Quieter text that still reads clearly on any background. */
+function softInk(ink, bg) {
+  for (let share = 0.72; share < 1; share += 0.04) {
+    const c = ink.map((v, i) => Math.round(v * share + bg[i] * (1 - share)));
+    if (contrast(c, bg) >= 4.6) return c;
+  }
+  return ink;
+}
+
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 export function applyAppearance() {
   const name = settings.theme === 'auto' ? (document.documentElement.dataset.theme ?? (systemDark.matches ? 'dark' : 'light')) : settings.theme;
   let t = THEMES[name];
   if (!t) {
     const bg = settings.rgb;
-    const darkInk = contrast([15, 18, 20], bg) >= contrast([255, 255, 255], bg);
-    t = { bg: hex(bg), ink: darkInk ? '#0f1214' : '#ffffff', mark: darkInk ? '#c8104f' : '#ffb43a' };
+    const darkInk = contrast([0, 0, 0], bg) >= contrast([255, 255, 255], bg);
+    t = { bg: hex(bg), ink: !darkInk ? '#ffffff' : contrast([15, 18, 20], bg) > 7 ? '#0f1214' : '#000000', mark: darkInk ? '#c8104f' : '#ffb43a' };
   }
   const bg = rgb(t.bg);
   const mark = readable(rgb(settings.mark === 'auto' ? t.mark : settings.mark), bg, 3.2);
   const s = document.documentElement.style;
   s.setProperty('--bg', t.bg);
   s.setProperty('--ink', t.ink);
+  s.setProperty('--soft', hex(softInk(rgb(t.ink), bg)));
   s.setProperty('--mark', hex(mark));
   s.setProperty('--on-mark', contrast(mark, [255, 255, 255]) > contrast(mark, [0, 0, 0]) ? '#fff' : '#000');
   s.setProperty('--scheme', luminance(bg) < 0.18 ? 'dark' : 'light');

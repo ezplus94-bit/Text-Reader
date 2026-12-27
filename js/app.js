@@ -28,7 +28,12 @@ function playIntro() {
 const button = (label, act, quiet) => h('button', { class: `button${quiet ? ' quiet' : ''}`, 'data-act': act }, label);
 
 async function showLibrary() {
-  books = (await store.listBooks()).sort((a, b) => (b.lastRead ?? b.added) - (a.lastRead ?? a.added));
+  const saved = await store.listBooks().catch(e => {
+    console.error(e);
+    toast('Your browser is blocking storage, so books can’t be saved here.');
+    return [];
+  });
+  books = saved.sort((a, b) => (b.lastRead ?? b.added) - (a.lastRead ?? a.added));
   $('#about').open = !books.length;
   $('#shelf').hidden = !books.length && !$('#importing').children.length;
   const current = books.find(b => b.lastRead && b.percent < 1);
@@ -193,10 +198,7 @@ async function route() {
     location.hash = ''; // shows the library through route()
     return;
   }
-  await showLibrary().catch(e => {
-    console.error(e);
-    toast('Your browser is blocking storage, so books can’t be saved here.');
-  });
+  await showLibrary();
 }
 addEventListener('hashchange', route);
 onSettings(() => { if (!library.hidden) heroStage.redraw(); });

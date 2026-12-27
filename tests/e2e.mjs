@@ -272,6 +272,35 @@ for (const [name, w, h] of [['phone', 390, 844], ['small phone', 320, 568], ['ph
     assert.ok(s > 90, `stage only ${s}px tall`);
   });
 }
+await check('long words fit in every font, and small text stays readable on any color', async () => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await writeFile(join(dir, 'long.txt'), 'Go https://example.com/a/very/long/address/that/goes/on/and/on?x=1 incomprehensibilities');
+  await open('long.txt');
+  const cut = await page.evaluate(async () => {
+    const { change, contrast } = await import('./js/settings.js'), { seek } = await import('./js/reader.js');
+    const box = document.querySelector('#stage'), bad = [];
+    for (const font of ['atkinson', 'literata', 'dyslexic', 'system']) {
+      change({ font, size: 160 });
+      await document.fonts.ready;
+      for (let i = 0; i <= +document.querySelector('#scrub').max; i++) {
+        seek(i, false);
+        const b = box.getBoundingClientRect();
+        for (const s of box.querySelectorAll('.word span')) {
+          const r = s.getBoundingClientRect();
+          if (r.width && (r.left < b.left || r.right > b.right)) bad.push(`${font} ${s.textContent}`);
+        }
+      }
+    }
+    const channels = v => [1, 3, 5].map(i => parseInt(v.trim().slice(i, i + 2), 16));
+    for (let v = 0; v <= 255; v += 15) {
+      change({ theme: 'custom', rgb: [v, v, v] });
+      const css = getComputedStyle(document.documentElement), get = n => channels(css.getPropertyValue(n));
+      if (contrast(get('--soft'), get('--bg')) < 4.5) bad.push(`grey ${v}`);
+    }
+    return bad;
+  });
+  assert.deepEqual(cut, []);
+});
 await check('touch: tap toggles, hold reads until released, swipe moves', async () => {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await c.newPage();

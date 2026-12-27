@@ -3,6 +3,7 @@ import { settings } from './store.js';
 
 const RTL = /[\u0590-\u08ff]/;
 const ctx = document.createElement('canvas').getContext('2d');
+ctx.fontKerning = 'none'; // measure the way the stage is drawn
 export const FAMILY = {
   atkinson: 'Atkinson, system-ui, sans-serif',
   literata: 'Literata, Georgia, serif',
