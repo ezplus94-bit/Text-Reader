@@ -53,7 +53,7 @@ const load = (key, fallback) => {
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
 
 export const DEFAULTS = {
-  wpm: 300, group: 1, pause: 1, ramp: true, theme: 'auto', rgb: [128, 128, 128],
+  wpm: 300, step: 25, side: 'right', group: 1, pause: 1, ramp: true, theme: 'auto', rgb: [128, 128, 128],
   mark: 'auto', font: 'atkinson', size: 64, guides: true, page: null,
 };
 export const settings = load('tr-settings', DEFAULTS);

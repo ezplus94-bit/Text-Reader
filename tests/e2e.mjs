@@ -7,7 +7,10 @@ import { join } from 'node:path';
 import { serve } from './serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const dir = join(tmpdir(), 'text-reader-e2e');
+// Run one half with `flow` or `fit`; both by default.
+const part = process.argv[2];
+let group = 'flow';
+const dir = join(tmpdir(), `text-reader-e2e${part ? `-${part}` : ''}`);
 await mkdir(dir, { recursive: true });
 const { url, close } = await serve();
 const browser = await chromium.launch();
@@ -88,6 +91,7 @@ const open = async name => { await home(); await add(name); await page.waitForSe
 const pageText = () => page.$eval('#page-scroll', e => [...e.children].map(c => c.textContent).join('\n'));
 let failed = 0;
 async function check(name, fn) {
+  if (part && part !== group) return;
   try { await fn(); console.log('ok   ' + name); }
   catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); await page.screenshot({ path: join(dir, `fail-${failed}.png`) }); }
 }
@@ -215,6 +219,37 @@ await check('leaving while a book loads stays on the library', async () => {
   await page.waitForTimeout(500);
   assert.ok(await page.$eval('#reader', e => e.hidden)); assert.ok(await page.isVisible('#library'));
 });
+await check('any exact speed can be typed; buttons use the chosen step', async () => {
+  await open('book.epub');
+  const wpm = () => page.inputValue('#r-wpm');
+  await page.fill('#r-wpm', '312'); await page.keyboard.press('Enter'); assert.equal(await wpm(), '312');
+  await page.evaluate(async () => (await import('./js/settings.js')).change({ step: 1 }));
+  await page.click('[data-act=faster]'); assert.equal(await wpm(), '313');
+  await page.keyboard.press('ArrowDown'); assert.equal(await wpm(), '312');
+  await page.fill('#r-wpm', '5000'); await page.keyboard.press('Enter'); assert.equal(await wpm(), '1000');
+  await page.fill('#r-wpm', ''); await page.keyboard.press('Enter'); assert.equal(await wpm(), '1000');
+  await page.click('#reader [data-open]');
+  await page.fill('#s-wpm', '305'); await page.keyboard.press('Enter');
+  await page.click('#settings [data-close]'); assert.equal(await wpm(), '305');
+  await page.reload(); await page.waitForFunction(() => document.querySelector('#r-wpm').value === '305');
+});
+await check('page text moves to each side, collapses and expands', async () => {
+  const box = s => page.locator(s).boundingBox();
+  for (const side of ['left', 'top', 'bottom', 'right']) {
+    await page.click(`[data-side=${side}].icon`);
+    const t = await box('#page'), w = await box('#stage');
+    const ok = { left: t.x + t.width <= w.x + 1, right: t.x >= w.x + w.width - 1, top: t.y + t.height <= w.y + 1, bottom: t.y >= w.y + w.height - 1 }[side];
+    assert.ok(ok && w.height > 90 && t.height > 120, `${side} ${JSON.stringify([t, w])}`);
+    assert.ok(await page.isVisible('#page .now'));
+    await page.click('.fold'); assert.equal(await page.isVisible('#page'), false);
+    assert.ok((await box('#stage')).width * (await box('#stage')).height > w.width * w.height);
+    await page.click('#unfold'); assert.ok(await page.isVisible('#page'));
+  }
+  await page.click('[data-side=left].icon'); await page.reload();
+  await page.waitForSelector('#reader[data-side=left].with-page');
+  await page.keyboard.press('l'); assert.equal(await page.getAttribute('#reader', 'data-side'), 'top');
+  await page.keyboard.press('l');
+});
 await check('works offline', async () => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
@@ -223,6 +258,7 @@ await check('works offline', async () => {
   assert.match(await pageText(), /Final zebra/);
   await context.setOffline(false);
 });
+group = 'fit';
 for (const [name, w, h] of [['phone', 390, 844], ['small phone', 320, 568], ['phone sideways', 844, 390], ['tablet', 820, 1180], ['tablet sideways', 1180, 820], ['computer', 1440, 900]]) {
   await check(`${name}: everything fits`, async () => {
     await page.setViewportSize({ width: w, height: h });
@@ -253,6 +289,7 @@ await check('touch: tap toggles, hold reads until released, swipe moves', async 
   await p.touchscreen.tap(200, 300); assert.equal(await playing(), false);
   await c.close();
 });
+group = part ?? 'fit';
 await check('no script errors', () => assert.deepEqual(errors, []));
 await browser.close();
 close();

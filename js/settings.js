@@ -50,6 +50,7 @@ export function applyAppearance() {
 const listeners = new Set();
 export const onSettings = fn => listeners.add(fn);
 export function change(patch) {
+  if ('wpm' in patch) patch.wpm = Math.max(100, Math.min(1000, Math.round(patch.wpm) || settings.wpm));
   saveSettings(patch);
   applyAppearance();
   syncForm();
@@ -65,22 +66,25 @@ function syncForm() {
   const f = form.elements, [r, g, b] = settings.rgb;
   const values = { ...settings, r, g, b };
   for (const k of ['wpm', 'size', 'r', 'g', 'b']) { f[k].value = values[k]; fill(f[k]); }
-  for (const k of ['group', 'pause', 'theme', 'font', 'mark']) f[k].value = String(values[k]);
+  for (const k of ['step', 'group', 'pause', 'theme', 'font', 'mark']) f[k].value = String(values[k]);
+  f.exact.value = settings.wpm;
   f.ramp.checked = settings.ramp;
   f.guides.checked = settings.guides;
   for (const o of form.querySelectorAll('output')) {
     const k = o.dataset.for;
-    o.textContent = k === 'wpm' ? `${values.wpm} words a minute` : k === 'size' ? `${values.size} px` : values[k];
+    o.textContent = k === 'size' ? `${values.size} px` : values[k];
   }
   $('#rgb').hidden = settings.theme !== 'custom';
   $('#hex').textContent = `${hex(settings.rgb).toUpperCase()}, rgb(${settings.rgb.join(', ')})`;
 }
 form.addEventListener('input', e => {
   const { name, value, checked, type } = e.target, f = form.elements;
+  if (name === 'exact') return; // half-typed numbers wait for the change event
   if (type === 'checkbox') change({ [name]: checked });
   else if ('rgb'.includes(name)) change({ rgb: [+f.r.value, +f.g.value, +f.b.value] });
-  else change({ [name]: ['wpm', 'size', 'group', 'pause'].includes(name) ? +value : value });
+  else change({ [name]: ['wpm', 'step', 'size', 'group', 'pause'].includes(name) ? +value : value });
 });
+form.elements.exact.addEventListener('change', e => change({ wpm: +e.target.value }));
 form.addEventListener('submit', e => e.preventDefault());
 systemDark.addEventListener('change', applyAppearance);
 // A page that embeds the app can state its own light or dark mode.

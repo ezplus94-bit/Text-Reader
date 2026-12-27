@@ -5,6 +5,6 @@
   "scripts": {
     "start": "node tests/serve.mjs 8080",
     "test": "node --test tests/engine.test.mjs",
-    "test:e2e": "node tests/e2e.mjs"
+    "test:e2e": "node tests/e2e.mjs flow & node tests/e2e.mjs fit; a=$?; wait $! && exit $a"
   }
 }

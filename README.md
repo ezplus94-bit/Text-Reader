@@ -4,8 +4,8 @@ Read your own books and documents one word at a time (RSVP). One letter of each 
 
 - **Opens** PDF, EPUB, MOBI, AZW3, DOCX, TXT, HTML, Markdown and pasted text
 - **Library** that remembers your place, bookmarks and reading stats, all kept on your device
-- **100 to 1,000 words a minute**, with pauses at punctuation and 1 to 3 words at a time
-- **Chapters, search and page text**: tap any word to read from there
+- **100 to 1,000 words a minute**, set to any exact number, with pauses at punctuation and 1 to 3 words at a time
+- **Chapters, search and page text**: tap any word to read from there; on a computer the page text can sit on any side or fold away
 - **Your look**: themes or any background color, four fonts, focus letter color, word size
 - **Phone, tablet and computer**, by touch or keyboard; installs as an app and works offline
 

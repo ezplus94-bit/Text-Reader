@@ -98,7 +98,7 @@ function renderContext() {
   $('#context').replaceChildren(E.joinWords(tokens, from, pos) + gap(pos),
     h('b', {}, E.joinWords(tokens, pos, end)), gap(end) + E.joinWords(tokens, end, to));
 }
-const showSpeed = () => { $('#r-wpm').textContent = `${settings.wpm} wpm`; };
+const showSpeed = () => { $('#r-wpm').value = settings.wpm; };
 
 export function seek(i, persist = true) {
   pos = Math.max(0, Math.min(i, tokens.words.length - 1));
@@ -167,7 +167,7 @@ function stepChapter(dir) {
   if (dir > 0 && i >= chapterWords.length) return;
   seek(chapterWords[Math.max(0, i)] ?? 0);
 }
-const speed = d => change({ wpm: Math.max(100, Math.min(1000, settings.wpm + d)) });
+const speed = d => change({ wpm: settings.wpm + d * settings.step });
 
 function bookmark() {
   const list = book.bookmarks ?? [];
@@ -178,12 +178,26 @@ function bookmark() {
   renderLabels();
 }
 function togglePage(on = pageEl.hidden, remember = wide.matches) {
+  const focused = document.activeElement;
   pageEl.hidden = !on;
+  $('#unfold').hidden = on || !wide.matches;
+  if (pageEl.contains(focused) || focused === $('#unfold')) (on ? $('.fold') : $('#unfold')).focus();
   root.classList.toggle('with-page', on);
   $('.tools [data-act=page]').setAttribute('aria-pressed', on);
   if (remember) change({ page: on });
   if (on) { if (!wide.matches) pause(); page.show(pos, end, true); }
 }
+const SIDES = ['right', 'bottom', 'left', 'top'];
+function placePage(side) {
+  root.dataset.side = side;
+  for (const b of pageEl.querySelectorAll('[data-side]')) b.setAttribute('aria-pressed', b.dataset.side === side);
+}
+function movePage(side) {
+  change({ side });
+  placePage(side);
+  if (pageEl.hidden) togglePage(true); else page.show(pos, end, true);
+}
+placePage(settings.side);
 wide.addEventListener('change', () => { if (book) togglePage(wide.matches && settings.page !== false, false); });
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -241,29 +255,40 @@ query.addEventListener('input', () => { clearTimeout(typing); typing = setTimeou
 /* Input */
 const actions = {
   back: () => { location.hash = ''; }, full: fullscreen, play: toggle,
-  prev: () => step(-1), next: () => step(1), slower: () => speed(-25), faster: () => speed(25),
+  prev: () => step(-1), next: () => step(1), slower: () => speed(-1), faster: () => speed(1),
   contents: () => openContents('chapters'), search: () => openContents('search'), bookmark, page: () => togglePage(),
 };
 root.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]');
-  if (!b) return;
-  actions[b.dataset.act]?.();
+  const b = e.target.closest('[data-act], [data-side]');
+  if (!b || b === root) return;
+  if (b.dataset.side) movePage(b.dataset.side); else actions[b.dataset.act]?.();
   if (e.detail) b.blur(); // so Space keeps meaning play after a mouse click
 });
 scrub.addEventListener('input', () => seek(+scrub.value, false));
 scrub.addEventListener('change', () => { save(); });
 scrub.addEventListener('pointerup', () => scrub.blur());
 
+// Type any speed: Enter or leaving the box applies it, Escape puts it back.
+const exact = $('#r-wpm');
+exact.addEventListener('focus', () => { pause(); exact.select(); });
+exact.addEventListener('change', () => { change({ wpm: +exact.value }); });
+exact.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { exact.value = settings.wpm; exact.blur(); }
+  else if (e.key === 'Enter') exact.blur();
+});
+
 addEventListener('keydown', e => {
   if (!book || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (e.target === exact) return;
   const button = e.target.closest?.('button');
   if (button && (e.key === ' ' || e.key === 'Enter')) return;
   if (e.target === scrub && /^(Arrow|Page|Home|End)/.test(e.key)) return;
   if (e.target.id === 'page-scroll' && /^(Arrow(Up|Down)|Page|Home|End)/.test(e.key)) return;
   const run = {
     ' ': toggle, ArrowLeft: () => (e.shiftKey ? stepWord(-1) : step(-1)), ArrowRight: () => (e.shiftKey ? stepWord(1) : step(1)),
-    ArrowUp: () => speed(25), ArrowDown: () => speed(-25), '[': () => stepChapter(-1), ']': () => stepChapter(1),
+    ArrowUp: () => speed(1), ArrowDown: () => speed(-1), '[': () => stepChapter(-1), ']': () => stepChapter(1),
     c: actions.contents, '/': actions.search, b: bookmark, p: () => togglePage(), f: fullscreen,
+    l: () => wide.matches && movePage(SIDES[(SIDES.indexOf(settings.side) + 1) % 4]),
     Escape: () => (!wide.matches && !pageEl.hidden ? togglePage(false) : playing ? pause() : actions.back()),
   }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (!run || (e.repeat && e.key === ' ')) return;
@@ -292,7 +317,7 @@ pad.addEventListener('pointerup', e => {
   press = null;
   if (holding) pause();
   else if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) step(dx > 0 ? -1 : 1);
-  else if (Math.abs(dy) > 40) speed(dy < 0 ? 25 : -25);
+  else if (Math.abs(dy) > 40) speed(dy < 0 ? 1 : -1);
   else toggle();
 });
 pad.addEventListener('pointercancel', () => {

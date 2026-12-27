@@ -28,6 +28,11 @@
   <symbol id="i-page" viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h14M5 20h8"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 5h6v14H4z" fill="currentColor"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M14 5h6v14h-6z" fill="currentColor"/></symbol>
+  <symbol id="i-top" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 5h16v5H4z" fill="currentColor"/></symbol>
+  <symbol id="i-bottom" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 14h16v5H4z" fill="currentColor"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
 </svg>
 
@@ -91,8 +96,18 @@
 
   <aside id="page" aria-label="Page text" hidden>
     <button class="icon close-page" data-act="page" aria-label="Close page text"><svg><use href="#i-close"/></svg></button>
+    <div class="page-bar chrome" role="group" aria-label="Where the page text sits">
+      <button class="icon" data-side="left" aria-label="Page text on the left" title="Left"><svg><use href="#i-left"/></svg></button>
+      <button class="icon" data-side="right" aria-label="Page text on the right" title="Right"><svg><use href="#i-right"/></svg></button>
+      <button class="icon" data-side="top" aria-label="Page text on top" title="Top"><svg><use href="#i-top"/></svg></button>
+      <button class="icon" data-side="bottom" aria-label="Page text at the bottom" title="Bottom"><svg><use href="#i-bottom"/></svg></button>
+      <span class="grow"></span>
+      <button class="icon fold" data-act="page" aria-label="Collapse page text" title="Collapse"><svg><use href="#i-chevron"/></svg></button>
+    </div>
     <div id="page-scroll" tabindex="0"></div>
   </aside>
+
+  <button id="unfold" class="chrome" data-act="page" aria-label="Expand page text" title="Show page text" hidden><svg><use href="#i-chevron"/></svg></button>
 
   <footer class="chrome">
     <div class="scrub">
@@ -107,7 +122,7 @@
     </div>
     <div class="speed" role="group" aria-label="Speed">
       <button class="icon" data-act="slower" aria-label="Slower"><svg><use href="#i-minus"/></svg></button>
-      <output id="r-wpm"></output>
+      <label class="wpm"><input type="number" id="r-wpm" class="exact" min="100" max="1000" inputmode="numeric" aria-label="Words per minute, type any speed from 100 to 1000"> wpm</label>
       <button class="icon" data-act="faster" aria-label="Faster"><svg><use href="#i-plus"/></svg></button>
     </div>
     <div class="tools">
@@ -133,8 +148,10 @@
 <dialog id="settings" class="sheet" aria-label="Settings">
   <header><h2>Settings</h2><button class="icon" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
   <form id="settings-form">
-    <label class="row">Speed <output data-for="wpm"></output><input type="range" name="wpm" min="100" max="1000" step="25"></label>
+    <div class="row"><label for="s-wpm">Speed, in words a minute</label><input type="number" id="s-wpm" name="exact" class="exact boxed" min="100" max="1000" inputmode="numeric"><input type="range" name="wpm" min="100" max="1000" step="1" aria-label="Speed"></div>
     <p class="muted hint">Most people follow comfortably at 300 to 500. Past that, expect to remember less.</p>
+    <fieldset><legend>Speed buttons change it by</legend><div class="segments">
+      <label><input type="radio" name="step" value="1">1</label><label><input type="radio" name="step" value="5">5</label><label><input type="radio" name="step" value="10">10</label><label><input type="radio" name="step" value="25">25</label></div></fieldset>
     <fieldset><legend>Words at a time</legend><div class="segments">
       <label><input type="radio" name="group" value="1">1</label><label><input type="radio" name="group" value="2">2</label><label><input type="radio" name="group" value="3">3</label></div></fieldset>
     <fieldset><legend>Pauses at punctuation</legend><div class="segments">
@@ -170,7 +187,8 @@
       <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Faster or slower</dd>
       <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous or next chapter</dd>
       <dt><kbd>C</kbd> <kbd>/</kbd></dt><dd>Chapters, search</dd>
-      <dt><kbd>B</kbd> <kbd>P</kbd> <kbd>F</kbd></dt><dd>Bookmark, page text, full screen</dd></dl></div>
+      <dt><kbd>B</kbd> <kbd>P</kbd> <kbd>F</kbd></dt><dd>Bookmark, page text, full screen</dd>
+      <dt><kbd>L</kbd></dt><dd>Move the page text to the next side</dd></dl></div>
     <div class="touch"><h3>Touch</h3><p>Tap the word to play or pause. Hold it to read until you let go. Swipe left or right to move by a sentence, up or down to change speed.</p></div>
   </form>
 </dialog>
