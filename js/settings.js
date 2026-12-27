@@ -1,0 +1,90 @@
+import { settings, saveSettings } from './store.js';
+import { $, fill, h } from './ui.js';
+
+const THEMES = {
+  light: { bg: '#edf2f0', ink: '#14231f', mark: '#c8104f' },
+  sepia: { bg: '#e6d3b1', ink: '#33230f', mark: '#a11c12' },
+  dark: { bg: '#17212e', ink: '#dfe7ee', mark: '#ffb43a' },
+  black: { bg: '#000000', ink: '#d2d2d2', mark: '#ff6b5e' },
+};
+const MARKS = { auto: 'Match background', '#e0284f': 'Red', '#f08c00': 'Orange', '#1f9d55': 'Green', '#2f7de1': 'Blue', '#b04be0': 'Purple' };
+
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+const luminance = c => c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+export const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+/** Nudge a colour toward black or white until it stands out from the background. */
+function readable(color, bg, min) {
+  const to = contrast([0, 0, 0], bg) > contrast([255, 255, 255], bg) ? 0 : 255;
+  let c = color;
+  for (let i = 0; i < 20 && contrast(c, bg) < min; i++) c = c.map(v => v + (to - v) * 0.12);
+  return c;
+}
+
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+export function applyAppearance() {
+  const name = settings.theme === 'auto' ? (document.documentElement.dataset.theme ?? (systemDark.matches ? 'dark' : 'light')) : settings.theme;
+  let t = THEMES[name];
+  if (!t) {
+    const bg = settings.rgb;
+    const darkInk = contrast([15, 18, 20], bg) >= contrast([255, 255, 255], bg);
+    t = { bg: hex(bg), ink: darkInk ? '#0f1214' : '#ffffff', mark: darkInk ? '#c8104f' : '#ffb43a' };
+  }
+  const bg = rgb(t.bg);
+  const mark = readable(rgb(settings.mark === 'auto' ? t.mark : settings.mark), bg, 3.2);
+  const s = document.documentElement.style;
+  s.setProperty('--bg', t.bg);
+  s.setProperty('--ink', t.ink);
+  s.setProperty('--mark', hex(mark));
+  s.setProperty('--on-mark', contrast(mark, [255, 255, 255]) > contrast(mark, [0, 0, 0]) ? '#fff' : '#000');
+  s.setProperty('--scheme', luminance(bg) < 0.18 ? 'dark' : 'light');
+  s.setProperty('--read', `var(--f-${settings.font})`);
+  document.body.classList.toggle('no-guides', !settings.guides);
+  $('meta[name=theme-color]').content = t.bg;
+}
+
+const listeners = new Set();
+export const onSettings = fn => listeners.add(fn);
+export function change(patch) {
+  saveSettings(patch);
+  applyAppearance();
+  syncForm();
+  listeners.forEach(fn => fn(patch));
+}
+
+const form = $('#settings-form');
+$('#marks').append(...Object.entries(MARKS).map(([value, name]) =>
+  h('label', { title: name, 'aria-label': name, style: `color:${value === 'auto' ? 'inherit' : value}` },
+    h('input', { type: 'radio', name: 'mark', value }), value === 'auto' ? 'A' : 'a')));
+
+function syncForm() {
+  const f = form.elements, [r, g, b] = settings.rgb;
+  const values = { ...settings, r, g, b };
+  for (const k of ['wpm', 'size', 'r', 'g', 'b']) { f[k].value = values[k]; fill(f[k]); }
+  for (const k of ['group', 'pause', 'theme', 'font', 'mark']) f[k].value = String(values[k]);
+  f.ramp.checked = settings.ramp;
+  f.guides.checked = settings.guides;
+  for (const o of form.querySelectorAll('output')) {
+    const k = o.dataset.for;
+    o.textContent = k === 'wpm' ? `${values.wpm} words a minute` : k === 'size' ? `${values.size} px` : values[k];
+  }
+  $('#rgb').hidden = settings.theme !== 'custom';
+  $('#hex').textContent = `${hex(settings.rgb).toUpperCase()}, rgb(${settings.rgb.join(', ')})`;
+}
+form.addEventListener('input', e => {
+  const { name, value, checked, type } = e.target, f = form.elements;
+  if (type === 'checkbox') change({ [name]: checked });
+  else if ('rgb'.includes(name)) change({ rgb: [+f.r.value, +f.g.value, +f.b.value] });
+  else change({ [name]: ['wpm', 'size', 'group', 'pause'].includes(name) ? +value : value });
+});
+form.addEventListener('submit', e => e.preventDefault());
+systemDark.addEventListener('change', applyAppearance);
+// A page that embeds the app can state its own light or dark mode.
+new MutationObserver(applyAppearance).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+document.addEventListener('click', e => { if (e.target.closest('[data-open=settings]')) $('#settings').showModal(); });
+applyAppearance();
+syncForm();

@@ -1,0 +1,10 @@
+{
+  "name": "text-reader",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tests/serve.mjs 8080",
+    "test": "node --test tests/engine.test.mjs",
+    "test:e2e": "node tests/e2e.mjs"
+  }
+}

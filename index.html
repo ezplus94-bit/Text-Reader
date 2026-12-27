@@ -1,46 +1,198 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Color Adjuster & Word Reader</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Text Reader</title>
+<meta name="claude:search" content="A speed reader (RSVP, like Spritz) that shows a book or document one word at a time with one colored focus letter that stays still. Open PDF, EPUB, MOBI, AZW3, Word, web page or text files, set words per minute, jump by chapter, search or bookmark, and pick themes and fonts. A large word sits between guide lines above playback controls.">
+<meta name="description" content="Read your own books and documents one word at a time, with your eyes still.">
+<meta name="theme-color" content="#edf2f0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/app.js"></script>
 </head>
 <body>
-    <div class="reader-container">
-        <h1 id="word-display">Ready...</h1>
+<svg hidden>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M12 6l-6 6 6 6M19 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M12 6l6 6-6 6M5 6l6 6-6 6"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h14M5 20h8"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+</svg>
+
+<input type="file" id="file" multiple hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="drop" hidden><p>Drop to add to your library</p></div>
+
+<main id="library" hidden>
+  <header class="bar">
+    <strong class="wordmark">Text Reader</strong>
+    <span class="grow"></span>
+    <button class="icon text" data-open="settings" aria-label="Appearance and reading settings">Aa</button>
+  </header>
+
+  <section id="hero">
+    <div class="stage" id="hero-stage" aria-hidden="true"></div>
+    <div class="hero-copy">
+      <h1 id="hero-title"></h1>
+      <p id="hero-text"></p>
+      <div class="actions" id="hero-actions"></div>
     </div>
+  </section>
 
-    <div id="color-preview" class="preview-box">
-        <h2 id="hex-output">#808080</h2>
-        <p id="rgb-output">rgb(128, 128, 128)</p>
+  <section id="shelf" hidden>
+    <div class="shelf-head">
+      <h2>Library</h2>
+      <span class="grow"></span>
+      <button class="button quiet" data-act="paste">Paste text</button>
+      <button class="button quiet" data-act="choose">Add files</button>
     </div>
+    <ul id="importing"></ul>
+    <ul id="books"></ul>
+    <p id="stats" class="muted"></p>
+  </section>
+</main>
 
-    <div class="controls">
-        <div class="slider-group">
-            <label for="red">R</label>
-            <input type="range" id="red" min="0" max="255" value="128">
-        </div>
-        <div class="slider-group">
-            <label for="green">G</label>
-            <input type="range" id="green" min="0" max="255" value="128">
-        </div>
-        <div class="slider-group">
-            <label for="blue">B</label>
-            <input type="range" id="blue" min="0" max="255" value="128">
-        </div>
-        
-        <hr class="divider">
+<main id="reader" hidden>
+  <header class="bar chrome">
+    <button class="icon" data-act="back" aria-label="Back to library"><svg><use href="#i-back"/></svg></button>
+    <div class="where"><strong id="r-title"></strong><span id="r-chapter" class="muted"></span></div>
+    <button class="icon" data-act="full" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+    <button class="icon text" data-open="settings" aria-label="Appearance and reading settings">Aa</button>
+  </header>
 
-        <div class="slider-group">
-            <label for="speed" style="width: 70px;">Words/Sec</label>
-            <input type="range" id="speed" min="1" max="120" value="60">
-            <span id="speed-output" style="margin-left: 10px; font-weight: bold; width: 30px;">60</span>
-        </div>
-        
-        <button id="toggle-reader" class="action-btn">Start Reader</button>
+  <div id="pane">
+    <div class="stage" id="stage"></div>
+    <p id="context"></p>
+  </div>
+
+  <aside id="page" aria-label="Page text" hidden>
+    <button class="icon close-page" data-act="page" aria-label="Close page text"><svg><use href="#i-close"/></svg></button>
+    <div id="page-scroll" tabindex="0"></div>
+  </aside>
+
+  <footer class="chrome">
+    <div class="scrub">
+      <div id="ticks" aria-hidden="true"></div>
+      <input type="range" id="scrub" min="0" value="0" aria-label="Position in book">
     </div>
+    <div class="scrub-labels muted"><span id="r-percent"></span><span id="r-left"></span></div>
+    <div class="transport">
+      <button class="icon" data-act="prev" aria-label="Back a sentence"><svg><use href="#i-prev"/></svg></button>
+      <button class="play" data-act="play" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+      <button class="icon" data-act="next" aria-label="Forward a sentence"><svg><use href="#i-next"/></svg></button>
+    </div>
+    <div class="speed" role="group" aria-label="Speed">
+      <button class="icon" data-act="slower" aria-label="Slower"><svg><use href="#i-minus"/></svg></button>
+      <output id="r-wpm"></output>
+      <button class="icon" data-act="faster" aria-label="Faster"><svg><use href="#i-plus"/></svg></button>
+    </div>
+    <div class="tools">
+      <button class="icon" data-act="contents" aria-label="Chapters and bookmarks"><svg><use href="#i-list"/></svg></button>
+      <button class="icon" data-act="search" aria-label="Search"><svg><use href="#i-search"/></svg></button>
+      <button class="icon" data-act="bookmark" aria-label="Bookmark this place" aria-pressed="false"><svg><use href="#i-mark"/></svg></button>
+      <button class="icon" data-act="page" aria-label="Page text" aria-pressed="false"><svg><use href="#i-page"/></svg></button>
+    </div>
+  </footer>
+</main>
 
-    <script src="script.js"></script>
+<dialog id="contents" class="sheet" aria-label="Find your place">
+  <header><div class="segments" id="tabs">
+    <label><input type="radio" name="tab" value="chapters" checked>Chapters</label>
+    <label><input type="radio" name="tab" value="bookmarks">Bookmarks</label>
+    <label><input type="radio" name="tab" value="search">Search</label>
+  </div><button class="icon" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+  <input type="search" id="query" placeholder="Search this book" aria-label="Search this book" hidden>
+  <p id="contents-note" class="muted" aria-live="polite"></p>
+  <ul id="contents-list"></ul>
+</dialog>
+
+<dialog id="settings" class="sheet" aria-label="Settings">
+  <header><h2>Settings</h2><button class="icon" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+  <form id="settings-form">
+    <label class="row">Speed <output data-for="wpm"></output><input type="range" name="wpm" min="100" max="1000" step="25"></label>
+    <p class="muted hint">Most people follow comfortably at 300 to 500. Past that, expect to remember less.</p>
+    <fieldset><legend>Words at a time</legend><div class="segments">
+      <label><input type="radio" name="group" value="1">1</label><label><input type="radio" name="group" value="2">2</label><label><input type="radio" name="group" value="3">3</label></div></fieldset>
+    <fieldset><legend>Pauses at punctuation</legend><div class="segments">
+      <label><input type="radio" name="pause" value="0">None</label><label><input type="radio" name="pause" value="1">Normal</label><label><input type="radio" name="pause" value="2">Long</label></div></fieldset>
+    <label class="check"><input type="checkbox" name="ramp"> Ease into full speed after pressing play</label>
+    <hr>
+    <fieldset><legend>Background</legend><div class="swatches" id="themes">
+      <label><input type="radio" name="theme" value="auto"><span>Match device</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="sepia"><span>Sepia</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      <label><input type="radio" name="theme" value="black"><span>Black</span></label>
+      <label><input type="radio" name="theme" value="custom"><span>Your color</span></label></div></fieldset>
+    <div id="rgb" hidden>
+      <label class="row">Red <output data-for="r"></output><input type="range" name="r" min="0" max="255"></label>
+      <label class="row">Green <output data-for="g"></output><input type="range" name="g" min="0" max="255"></label>
+      <label class="row">Blue <output data-for="b"></output><input type="range" name="b" min="0" max="255"></label>
+      <p class="muted hint" id="hex"></p>
+    </div>
+    <fieldset><legend>Focus letter</legend><div class="dots" id="marks"></div></fieldset>
+    <fieldset><legend>Font</legend><div class="fonts">
+      <label style="font-family:var(--f-atkinson)"><input type="radio" name="font" value="atkinson">Atkinson</label>
+      <label style="font-family:var(--f-literata)"><input type="radio" name="font" value="literata">Literata</label>
+      <label style="font-family:var(--f-dyslexic)"><input type="radio" name="font" value="dyslexic">OpenDyslexic</label>
+      <label style="font-family:var(--f-system)"><input type="radio" name="font" value="system">System</label></div></fieldset>
+    <label class="row">Word size <output data-for="size"></output><input type="range" name="size" min="28" max="160" step="2"></label>
+    <label class="check"><input type="checkbox" name="guides"> Show guide lines around the word</label>
+    <hr>
+    <div class="keys"><h3>Keyboard</h3><dl>
+      <dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Back or forward a sentence</dd>
+      <dt><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd>Back or forward a word</dd>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Faster or slower</dd>
+      <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous or next chapter</dd>
+      <dt><kbd>C</kbd> <kbd>/</kbd></dt><dd>Chapters, search</dd>
+      <dt><kbd>B</kbd> <kbd>P</kbd> <kbd>F</kbd></dt><dd>Bookmark, page text, full screen</dd></dl></div>
+    <div class="touch"><h3>Touch</h3><p>Tap the word to play or pause. Hold it to read until you let go. Swipe left or right to move by a sentence, up or down to change speed.</p></div>
+  </form>
+</dialog>
+
+<dialog id="paste" class="card" aria-labelledby="paste-h">
+  <form method="dialog"><h2 id="paste-h">Paste text</h2>
+    <label>Title <input name="title" placeholder="Optional" autocomplete="off"></label>
+    <label>Text <textarea name="text" rows="9" required></textarea></label>
+    <div class="actions"><button class="button" value="ok">Add to library</button><button class="button quiet" value="cancel" formnovalidate>Cancel</button></div></form>
+</dialog>
+
+<dialog id="edit" class="card" aria-labelledby="edit-h">
+  <form method="dialog"><h2 id="edit-h">Book details</h2>
+    <label>Title <input name="title" required autocomplete="off"></label>
+    <label>Author <input name="author" autocomplete="off"></label>
+    <div class="actions"><button class="button" value="save">Save</button><button class="button quiet" value="cancel" formnovalidate>Cancel</button></div>
+    <hr><div class="actions"><button class="button quiet" value="restart" formnovalidate>Start from the beginning</button><button class="button quiet danger" value="remove" formnovalidate>Remove from library</button></div></form>
+</dialog>
+
+<dialog id="remove" class="card" aria-labelledby="rm-h">
+  <form method="dialog"><h2 id="rm-h">Remove this book?</h2><p id="remove-note"></p>
+    <div class="actions"><button class="button" value="remove">Remove</button><button class="button quiet" value="cancel">Keep it</button></div></form>
+</dialog>
+
+<dialog id="password" class="card" aria-labelledby="pw-h">
+  <form method="dialog"><h2 id="pw-h">This PDF is locked</h2><p id="pw-note"></p>
+    <label>Password <input name="password" type="password" required autocomplete="off"></label>
+    <div class="actions"><button class="button" value="ok">Unlock</button><button class="button quiet" value="cancel" formnovalidate>Cancel</button></div></form>
+</dialog>
+
+<noscript>Text Reader needs JavaScript to run.</noscript>
+<script>
+if (location.protocol === 'file:') document.body.insertAdjacentHTML('beforeend',
+  '<p style="max-width:32rem;margin:20vh auto;padding:0 1.5rem;font:1.1rem/1.5 system-ui">Text Reader has to be opened from a web address, not by double-clicking this file. See README.md for how to run it.</p>');
+</script>
 </body>
 </html>
