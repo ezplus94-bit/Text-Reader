@@ -1,0 +1,13 @@
+# Leave these out of "Download ZIP" and release source archives.
+
+# Git and GitHub
+.gitignore export-ignore
+.gitattributes export-ignore
+.github/ export-ignore
+.gitmodules export-ignore
+
+# Development only
+docs/ export-ignore
+tests/* export-ignore
+# Needed by "npm start", so it stays in the ZIP
+tests/serve.mjs -export-ignore
